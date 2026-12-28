@@ -17,19 +17,17 @@ import {
   formatTooltipDate,
   macroSeries,
   sessionsPerWeek,
-  STATS_RANGE_LABELS,
   volumePerWeek,
   weightSeries,
   type StatsWeekRange,
 } from '../../lib/stats'
-import { EmptyState, FilterChip, SectionTitle } from '../ui'
+import { EmptyState, SectionTitle } from '../ui'
 import { ChartCard, chartPresenceFromCount } from './ChartCard'
+import { StatsRangeChips } from './StatsRangeChips'
 
 const chartProps = {
   margin: { top: 8, right: 8, left: -12, bottom: 4 },
 }
-
-const ranges: StatsWeekRange[] = [4, 12, 52]
 
 export function StatsTab() {
   const { data } = useApp()
@@ -57,12 +55,8 @@ export function StatsTab() {
       <h2 className="sr-only">Rango temporal</h2>
       <div>
         <SectionTitle>Progreso</SectionTitle>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {ranges.map((w) => (
-            <FilterChip key={w} active={range === w} onClick={() => setRange(w)}>
-              {STATS_RANGE_LABELS[w]}
-            </FilterChip>
-          ))}
+        <div className="mt-3">
+          <StatsRangeChips value={range} onChange={setRange} />
         </div>
       </div>
 
