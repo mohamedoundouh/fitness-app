@@ -1,0 +1,32 @@
+﻿@import 'tailwindcss';
+
+@theme {
+  --color-surface: #0f172a;
+  --color-surface-elevated: #1e293b;
+  --color-surface-muted: #334155;
+  --color-accent: #22c55e;
+  --color-accent-dim: #16a34a;
+  --color-danger: #ef4444;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    @apply antialiased;
+  }
+
+  body {
+    @apply m-0 min-h-dvh bg-surface text-slate-100 font-sans;
+  }
+
+  #root {
+    @apply min-h-dvh;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    @apply text-base;
+  }
+}
