@@ -1,41 +1,46 @@
-﻿import type { ReactNode } from 'react'
-import { Card } from '../ui'
+﻿import type { ReactNode } from "react"
+import { Card } from "../ui"
 
-export type ChartCardState = 'empty' | 'single_point' | 'partial_data' | 'ready'
+export type ChartPresence = "empty" | "single_point" | "partial_data" | "full"
+
+export function chartPresenceFromCount(count: number, partial?: boolean): ChartPresence {
+  if (count === 0) return "empty"
+  if (count === 1) return "single_point"
+  if (partial) return "partial_data"
+  return "full"
+}
+
+const hints: Record<Exclude<ChartPresence, "empty" | "full">, string> = {
+  single_point: "Solo hay un punto por ahora; sigue registrando para ver la tendencia.",
+  partial_data: "Algunos días no tienen todos los macros; las líneas omiten valores vacíos.",
+}
 
 export function ChartCard({
   title,
-  state,
+  presence,
   emptyText,
-  singlePointText = 'Solo hay un dato en este rango. Añade más registros para ver la tendencia.',
-  partialNote,
   children,
 }: {
   title: string
-  state: ChartCardState
+  presence: ChartPresence
   emptyText: string
-  singlePointText?: string
-  partialNote?: string
   children: ReactNode
 }) {
   return (
-    <Card>
-      <h3 className="mb-3 text-sm font-semibold text-slate-200">{title}</h3>
-      {state === 'empty' ? (
-        <p className="py-8 text-center text-sm text-slate-500">{emptyText}</p>
+    <Card className="pb-6">
+      <h3 className="mb-2 text-sm font-semibold text-slate-200">{title}</h3>
+      {presence === "empty" ? (
+        <p className="py-10 text-center text-sm text-slate-500">{emptyText}</p>
       ) : (
         <>
-          {state === 'single_point' ? (
-            <p className="mb-3 text-center text-xs text-slate-400">{singlePointText}</p>
+          {presence !== "full" ? (
+            <p className="mb-3 rounded-radius-sm bg-slate-900/50 px-3 py-2 text-xs text-slate-400">
+              {hints[presence as keyof typeof hints]}
+            </p>
           ) : null}
-          {state === 'partial_data' && partialNote ? (
-            <p className="mb-3 text-sm text-amber-200/90">{partialNote}</p>
-          ) : null}
-          {children}
+          <div className="chart-safe-legend">{children}</div>
         </>
       )}
     </Card>
   )
 }
-
-export const chartMargin = { top: 8, right: 8, left: -16, bottom: 36 }

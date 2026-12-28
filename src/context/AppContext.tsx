@@ -20,6 +20,9 @@ import type {
 interface AppContextValue {
   data: AppData | null
   ready: boolean
+  flash: string | null
+  showFlash: (message: string) => void
+  clearFlash: () => void
   updateProfile: (patch: Partial<HealthProfile>) => void
   addMuscleGroup: (name: string) => void
   upsertExercise: (exercise: Omit<Exercise, 'id'> & { id?: string }) => void
@@ -51,6 +54,10 @@ function patchData(data: AppData, fn: (draft: AppData) => void): AppData {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData | null>(null)
   const [ready, setReady] = useState(false)
+  const [flash, setFlash] = useState<string | null>(null)
+
+  const showFlash = useCallback((message: string) => setFlash(message), [])
+  const clearFlash = useCallback(() => setFlash(null), [])
 
   useEffect(() => {
     let cancelled = false
@@ -81,6 +88,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       data,
       ready,
+      flash,
+      showFlash,
+      clearFlash,
       updateProfile: (patch) =>
         mutate((d) => {
           d.profile = { ...d.profile, ...patch }
@@ -195,7 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           d.healthLogs = d.healthLogs.filter((l) => l.id !== id)
         }),
     }),
-    [data, ready, mutate],
+    [data, ready, flash, showFlash, clearFlash, mutate],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

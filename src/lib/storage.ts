@@ -1,5 +1,6 @@
 ﻿import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { createDefaultData } from './defaults'
+import { normalizeAppData } from './migrate'
 import type { AppData } from './types'
 
 interface FitnessDB extends DBSchema {
@@ -17,10 +18,11 @@ let dbPromise: Promise<IDBPDatabase<FitnessDB>> | null = null
 function getDb() {
   if (!dbPromise) {
     dbPromise = openDB<FitnessDB>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
+      upgrade(db, oldVersion) {
         if (!db.objectStoreNames.contains('kv')) {
           db.createObjectStore('kv')
         }
+        void oldVersion
       },
     })
   }
@@ -35,17 +37,17 @@ export async function loadAppData(): Promise<AppData> {
     await db.put('kv', defaults, 'app')
     return defaults
   }
-  return {
-    ...createDefaultData(),
-    ...stored,
-    muscleGroups: stored.muscleGroups?.length ? stored.muscleGroups : createDefaultData().muscleGroups,
-    exercises: stored.exercises?.length ? stored.exercises : createDefaultData().exercises,
+  const normalized = normalizeAppData(stored)
+  const needsWrite = JSON.stringify(normalized) !== JSON.stringify(stored)
+  if (needsWrite) {
+    await db.put('kv', normalized, 'app')
   }
+  return normalized
 }
 
 export async function saveAppData(data: AppData): Promise<void> {
   const db = await getDb()
-  await db.put('kv', data, 'app')
+  await db.put('kv', normalizeAppData(data), 'app')
 }
 
 export function newId(): string {

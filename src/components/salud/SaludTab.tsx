@@ -3,7 +3,8 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { formatDisplayDate, todayIso } from '../../lib/stats'
 import type { HealthLog } from '../../lib/types'
-import { Button, Card, ConfirmDialog, EmptyState, Input, Label, SectionTitle } from '../ui'
+import { Button, Card, EmptyState, IconButton, Input, Label, SectionTitle } from '../ui'
+import { ConfirmDialog } from '../ConfirmDialog'
 
 const emptyForm = (): Omit<HealthLog, 'id'> => ({
   date: todayIso(),
@@ -16,11 +17,10 @@ const emptyForm = (): Omit<HealthLog, 'id'> => ({
 })
 
 export function SaludTab() {
-  const { data, updateProfile, upsertHealthLog, deleteHealthLog } = useApp()
+  const { data, updateProfile, upsertHealthLog, deleteHealthLog, showFlash } = useApp()
   const [form, setForm] = useState(emptyForm)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<HealthLog | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
 
   const logs = useMemo(
     () => [...(data?.healthLogs ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
@@ -32,7 +32,6 @@ export function SaludTab() {
   const resetForm = () => {
     setForm(emptyForm())
     setEditingId(null)
-    setFormError(null)
   }
 
   const loadLog = (log: HealthLog) => {
@@ -46,18 +45,9 @@ export function SaludTab() {
       carbs: log.carbs,
       fat: log.fat,
     })
-    setFormError(null)
   }
 
-  const validate = (): boolean => {
-    if (form.bodyFat != null && (form.bodyFat < 0 || form.bodyFat > 100)) {
-      setFormError('La grasa corporal debe estar entre 0 y 100 %.')
-      return false
-    }
-    if (form.weightKg != null && (form.weightKg <= 0 || form.weightKg > 500)) {
-      setFormError('El peso debe ser un valor razonable (0–500 kg).')
-      return false
-    }
+  const save = () => {
     const hasAny =
       form.weightKg != null ||
       form.bodyFat != null ||
@@ -66,15 +56,9 @@ export function SaludTab() {
       form.carbs != null ||
       form.fat != null
     if (!hasAny) {
-      setFormError('Rellena al menos un campo numérico para guardar.')
-      return false
+      showFlash('Añade al menos un valor antes de guardar')
+      return
     }
-    setFormError(null)
-    return true
-  }
-
-  const save = () => {
-    if (!validate()) return
     upsertHealthLog({
       id: editingId ?? undefined,
       date: form.date,
@@ -85,11 +69,12 @@ export function SaludTab() {
       carbs: numOrUndef(form.carbs),
       fat: numOrUndef(form.fat),
     })
+    showFlash(editingId ? 'Registro actualizado' : 'Registro guardado')
     resetForm()
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-4">
       <Card className="space-y-3">
         <SectionTitle>Perfil</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
@@ -137,34 +122,13 @@ export function SaludTab() {
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Peso (kg)" id="weight" decimal value={form.weightKg} onChange={(v) => setForm((f) => ({ ...f, weightKg: v }))} />
-          <Field
-            label="Grasa (%)"
-            id="bf"
-            decimal
-            value={form.bodyFat}
-            onChange={(v) => setForm((f) => ({ ...f, bodyFat: v }))}
-          />
-          <Field
-            label="Calorías"
-            id="kcal"
-            value={form.calories}
-            onChange={(v) => setForm((f) => ({ ...f, calories: v }))}
-          />
-          <Field
-            label="Proteína (g)"
-            id="prot"
-            value={form.protein}
-            onChange={(v) => setForm((f) => ({ ...f, protein: v }))}
-          />
-          <Field label="Carbos (g)" id="carb" value={form.carbs} onChange={(v) => setForm((f) => ({ ...f, carbs: v }))} />
-          <Field label="Grasas (g)" id="fat" value={form.fat} onChange={(v) => setForm((f) => ({ ...f, fat: v }))} />
+          <Field label="Peso (kg)" id="weight" inputMode="decimal" step={0.1} value={form.weightKg} onChange={(v) => setForm((f) => ({ ...f, weightKg: v }))} />
+          <Field label="Grasa (%)" id="bf" inputMode="decimal" step={0.1} value={form.bodyFat} onChange={(v) => setForm((f) => ({ ...f, bodyFat: v }))} />
+          <Field label="Calorías" id="kcal" inputMode="numeric" value={form.calories} onChange={(v) => setForm((f) => ({ ...f, calories: v }))} />
+          <Field label="Proteína (g)" id="prot" inputMode="numeric" value={form.protein} onChange={(v) => setForm((f) => ({ ...f, protein: v }))} />
+          <Field label="Carbos (g)" id="carb" inputMode="numeric" value={form.carbs} onChange={(v) => setForm((f) => ({ ...f, carbs: v }))} />
+          <Field label="Grasas (g)" id="fat" inputMode="numeric" value={form.fat} onChange={(v) => setForm((f) => ({ ...f, fat: v }))} />
         </div>
-        {formError ? (
-          <p className="text-sm text-red-400" role="alert">
-            {formError}
-          </p>
-        ) : null}
         <FormActions editing={!!editingId} onSave={save} onCancel={resetForm} />
       </Card>
 
@@ -183,23 +147,13 @@ export function SaludTab() {
                   <p className="font-medium capitalize text-slate-100">{formatDisplayDate(log.date)}</p>
                   <p className="mt-1 text-sm text-slate-400">{summaryLine(log)}</p>
                 </div>
-                <div className="flex shrink-0 gap-1">
-                  <button
-                    type="button"
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800"
-                    aria-label="Editar registro"
-                    onClick={() => loadLog(log)}
-                  >
+                <div className="flex shrink-0 gap-0">
+                  <IconButton label="Editar registro" onClick={() => loadLog(log)}>
                     <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-400 hover:text-red-400"
-                    aria-label="Eliminar registro"
-                    onClick={() => setDeleteTarget(log)}
-                  >
+                  </IconButton>
+                  <IconButton label="Eliminar registro" variant="danger" onClick={() => setDeleteTarget(log.id)}>
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </IconButton>
                 </div>
               </Card>
             </li>
@@ -208,15 +162,16 @@ export function SaludTab() {
       )}
 
       <ConfirmDialog
-        open={!!deleteTarget}
+        open={deleteTarget != null}
         title="Eliminar registro"
         message="¿Eliminar este registro de salud?"
         confirmLabel="Eliminar"
         destructive
         onConfirm={() => {
           if (deleteTarget) {
-            deleteHealthLog(deleteTarget.id)
-            if (editingId === deleteTarget.id) resetForm()
+            deleteHealthLog(deleteTarget)
+            if (editingId === deleteTarget) resetForm()
+            showFlash('Registro eliminado')
           }
         }}
         onCancel={() => setDeleteTarget(null)}
@@ -229,14 +184,16 @@ function Field({
   label,
   id,
   value,
-  decimal,
   onChange,
+  inputMode,
+  step,
 }: {
   label: string
   id: string
   value?: number
-  decimal?: boolean
   onChange: (v: number | undefined) => void
+  inputMode?: 'numeric' | 'decimal'
+  step?: number
 }) {
   return (
     <div>
@@ -244,8 +201,8 @@ function Field({
       <Input
         id={id}
         type="number"
-        step={decimal || label.includes('%') ? 0.1 : 1}
-        inputMode={decimal || label.includes('%') ? 'decimal' : 'numeric'}
+        step={step ?? (label.includes('%') ? 0.1 : 1)}
+        inputMode={inputMode ?? 'numeric'}
         placeholder="—"
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
@@ -264,12 +221,12 @@ function FormActions({
   onCancel: () => void
 }) {
   return (
-    <div className="flex gap-2">
-      <Button className="min-h-11 flex-1" onClick={onSave}>
+    <div className="flex flex-col gap-2 sm:flex-row">
+      <Button className="flex-1" onClick={onSave}>
         {editing ? 'Actualizar' : 'Guardar'}
       </Button>
       {editing ? (
-        <Button variant="secondary" className="min-h-11" onClick={onCancel}>
+        <Button variant="secondary" className="sm:w-auto" onClick={onCancel}>
           Cancelar
         </Button>
       ) : null}

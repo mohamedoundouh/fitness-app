@@ -14,6 +14,21 @@
   --radius-touch: 0.75rem;
   --touch-target: 2.75rem;
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+}
+
+@utility rounded-radius-sm {
+  border-radius: var(--radius-sm);
+}
+
+@utility rounded-radius-md {
+  border-radius: var(--radius-md);
+}
+
+@utility rounded-radius-lg {
+  border-radius: var(--radius-lg);
 }
 
 @layer base {
@@ -34,5 +49,16 @@
   textarea,
   button {
     @apply text-base;
+  }
+}
+
+@layer components {
+  .chart-safe-legend {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  margin-bottom: 0.5rem;
+  }
+
+  .chart-safe-legend .recharts-legend-wrapper {
+  bottom: -0.25rem !important;
   }
 }

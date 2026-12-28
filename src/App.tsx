@@ -1,10 +1,12 @@
-﻿import { useState } from 'react'
+﻿import { useCallback, useState } from 'react'
 import { AppProvider, useApp } from './context/AppContext'
 import { Layout } from './components/Layout'
 import { BottomNav, type TabId } from './components/BottomNav'
 import { GymTab } from './components/gym/GymTab'
 import { SaludTab } from './components/salud/SaludTab'
 import { StatsTab } from './components/stats/StatsTab'
+import { FlashMessage } from './components/FlashMessage'
+import { LoadingScreen } from './components/ui'
 
 const subtitles: Record<TabId, string> = {
   gym: 'Registra entrenos, ejercicios y series.',
@@ -20,31 +22,23 @@ const titles: Record<TabId, string> = {
 
 function Shell() {
   const [tab, setTab] = useState<TabId>('gym')
-  const [gymSessionOpen, setGymSessionOpen] = useState(false)
-  const { ready } = useApp()
+  const { ready, flash, clearFlash } = useApp()
+
+  const dismissFlash = useCallback(() => clearFlash(), [clearFlash])
 
   if (!ready) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center text-slate-400">Cargando tus datos…</div>
-    )
+    return <LoadingScreen />
   }
-
-  const layoutVariant = tab === 'gym' && gymSessionOpen ? 'compact' : 'default'
 
   return (
     <>
-      <Layout title={titles[tab]} subtitle={subtitles[tab]} variant={layoutVariant}>
-        {tab === 'gym' && <GymTab onSessionViewChange={setGymSessionOpen} />}
+      <FlashMessage message={flash} onDismiss={dismissFlash} />
+      <Layout title={titles[tab]} subtitle={subtitles[tab]}>
+        {tab === 'gym' && <GymTab />}
         {tab === 'salud' && <SaludTab />}
         {tab === 'stats' && <StatsTab />}
       </Layout>
-      <BottomNav
-        active={tab}
-        onChange={(t) => {
-          setTab(t)
-          if (t !== 'gym') setGymSessionOpen(false)
-        }}
-      />
+      <BottomNav active={tab} onChange={setTab} />
     </>
   )
 }

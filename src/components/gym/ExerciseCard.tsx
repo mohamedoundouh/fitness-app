@@ -1,18 +1,8 @@
-﻿import { Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
-import type { Exercise, SessionExercise } from '../../lib/types'
-import { titleCaseEs } from '../../lib/format'
-import { Button, ConfirmDialog } from '../ui'
-import { SetRow, SetsHeader } from './SetRow'
-
-interface Props {
-  sessionExercise: SessionExercise
-  exercise?: Exercise
-  onRemove: () => void
-  onAddSet: (reps: number, kg: number) => void
-  onUpdateSet: (setId: string, patch: Partial<{ reps: number; kg: number }>) => void
-  onDeleteSet: (setId: string) => void
-}
+﻿import { Plus, Trash2 } from "lucide-react"
+import type { Exercise, SessionExercise } from "../../lib/types"
+import { muscleGroupLabel } from "../../lib/format"
+import { Button, Card, IconButton } from "../ui"
+import { SetRow, SetsHeader } from "./SetRow"
 
 export function ExerciseCard({
   sessionExercise,
@@ -21,31 +11,31 @@ export function ExerciseCard({
   onAddSet,
   onUpdateSet,
   onDeleteSet,
-}: Props) {
-  const [confirmRemove, setConfirmRemove] = useState(false)
-  const se = sessionExercise
+}: {
+  sessionExercise: SessionExercise
+  exercise: Exercise | undefined
+  onRemove: () => void
+  onAddSet: () => void
+  onUpdateSet: (setId: string, patch: { reps?: number; kg?: number }) => void
+  onDeleteSet: (setId: string) => void
+}) {
+  const name = exercise?.name ?? "Ejercicio eliminado"
+  const group = exercise ? muscleGroupLabel(exercise.muscleGroup) : "—"
 
   return (
-    <article className="space-y-3 rounded-2xl border border-slate-700/50 bg-surface-elevated/90 p-4 shadow-lg">
+    <Card className="space-y-3">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-semibold text-slate-100">{exercise?.name ?? 'Ejercicio eliminado'}</p>
-          <p className="text-xs font-medium uppercase tracking-wide text-accent">
-            {exercise ? titleCaseEs(exercise.muscleGroup) : '—'}
-          </p>
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-slate-100">{name}</p>
+          <p className="text-xs font-medium text-accent">{group}</p>
         </div>
-        <button
-          type="button"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-800 hover:text-red-400"
-          aria-label="Quitar ejercicio de la sesión"
-          onClick={() => setConfirmRemove(true)}
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+        <IconButton label="Quitar ejercicio" onClick={onRemove}>
+          <Trash2 className="h-5 w-5" />
+        </IconButton>
       </div>
 
       <SetsHeader />
-      {se.sets.map((set, idx) => (
+      {sessionExercise.sets.map((set, idx) => (
         <SetRow
           key={set.id}
           index={idx}
@@ -55,27 +45,10 @@ export function ExerciseCard({
         />
       ))}
 
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          const last = se.sets[se.sets.length - 1]
-          onAddSet(last?.reps ?? 10, last?.kg ?? 0)
-        }}
-      >
+      <Button variant="secondary" className="w-full" onClick={onAddSet}>
         <Plus className="h-4 w-4" />
-        Serie
+        Añadir serie
       </Button>
-
-      <ConfirmDialog
-        open={confirmRemove}
-        title="Quitar ejercicio"
-        message="¿Quitar este ejercicio de la sesión?"
-        confirmLabel="Quitar"
-        destructive
-        onConfirm={onRemove}
-        onCancel={() => setConfirmRemove(false)}
-      />
-    </article>
+    </Card>
   )
 }

@@ -1,11 +1,12 @@
 ﻿import { useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import type { Exercise, GymSession } from '../../lib/types'
-import { formatDisplayDate } from '../../lib/stats'
-import { ConfirmDialog, EmptyState } from '../ui'
-import { ExerciseCard } from './ExerciseCard'
+import { Button, EmptyState } from '../ui'
+import { ConfirmDialog } from '../ConfirmDialog'
+import { DeleteSessionButton } from './GymTab'
 import { PickExerciseModal } from './PickExerciseModal'
+import { ExerciseCard } from './ExerciseCard'
 import { SessionToolbar } from './SessionToolbar'
 
 interface Props {
@@ -16,79 +17,76 @@ interface Props {
 }
 
 export function SessionDetail({ session, exercises, onBack, onOpenCatalog }: Props) {
-  const { addExerciseToSession, removeSessionExercise, addSet, updateSet, deleteSet, deleteSession } =
-    useApp()
+  const { addExerciseToSession, removeSessionExercise, addSet, updateSet, deleteSet, showFlash } = useApp()
   const [pickOpen, setPickOpen] = useState(false)
-  const [confirmDeleteSession, setConfirmDeleteSession] = useState(false)
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null)
 
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]))
 
-  const handleDeleteSession = () => {
-    deleteSession(session.id)
-    onBack()
-  }
-
   return (
     <div className="space-y-4">
-      <button type="button" onClick={onBack} className="flex min-h-11 items-center gap-2 text-sm text-accent">
-        <ArrowLeft className="h-4 w-4" />
-        Volver
-      </button>
+      <SessionToolbar session={session} onBack={onBack} />
 
-      <div>
-        <h2 className="text-xl font-bold capitalize text-white">{formatDisplayDate(session.date)}</h2>
-        <p className="text-sm text-slate-400">Añade ejercicios y registra cada serie.</p>
-      </div>
-
-      <SessionToolbar
-        session={session}
-        onAddExercise={() => setPickOpen(true)}
-        onOpenCatalog={onOpenCatalog}
-        onDeleteSession={() => setConfirmDeleteSession(true)}
-      />
+      <Button className="w-full" onClick={() => setPickOpen(true)}>
+        <Plus className="h-5 w-5" />
+        Añadir ejercicio
+      </Button>
 
       {session.exercises.length === 0 ? (
         <EmptyState
           title="Sesión vacía"
-          description="Elige ejercicios del catálogo o crea uno nuevo."
-          actionLabel="Añadir ejercicio"
-          onAction={() => setPickOpen(true)}
+          description="Elige ejercicios del catálogo o crea uno nuevo. Cada ejercicio empieza con una serie lista para editar."
         />
       ) : (
         <div className="space-y-4">
-          {session.exercises.map((se) => (
-            <ExerciseCard
-              key={se.id}
-              sessionExercise={se}
-              exercise={exerciseMap.get(se.exerciseId)}
-              onRemove={() => removeSessionExercise(session.id, se.id)}
-              onAddSet={(reps, kg) => addSet(session.id, se.id, reps, kg)}
-              onUpdateSet={(setId, patch) => updateSet(session.id, se.id, setId, patch)}
-              onDeleteSet={(setId) => deleteSet(session.id, se.id, setId)}
-            />
-          ))}
+          {session.exercises.map((se) => {
+            const ex = exerciseMap.get(se.exerciseId)
+            return (
+              <ExerciseCard
+                key={se.id}
+                sessionExercise={se}
+                exercise={ex}
+                onRemove={() => setRemoveTarget(se.id)}
+                onAddSet={() => {
+                  const last = se.sets[se.sets.length - 1]
+                  addSet(session.id, se.id, last?.reps ?? 10, last?.kg ?? 0)
+                }}
+                onUpdateSet={(setId, patch) => updateSet(session.id, se.id, setId, patch)}
+                onDeleteSet={(setId) => deleteSet(session.id, se.id, setId)}
+              />
+            )
+          })}
         </div>
       )}
 
-      {pickOpen ? (
+      <Button variant="ghost" className="w-full text-sm" onClick={onOpenCatalog}>
+        Gestionar catálogo de ejercicios
+      </Button>
+
+      <DeleteSessionButton sessionId={session.id} onDone={onBack} />
+
+      {pickOpen && (
         <PickExerciseModal
           exercises={exercises}
           onClose={() => setPickOpen(false)}
           onPick={(exerciseId) => {
             addExerciseToSession(session.id, exerciseId)
+            showFlash('Ejercicio añadido a la sesión')
             setPickOpen(false)
           }}
         />
-      ) : null}
+      )}
 
       <ConfirmDialog
-        open={confirmDeleteSession}
-        title="Eliminar sesión"
-        message="¿Eliminar este día de entreno y todos sus datos?"
-        confirmLabel="Eliminar"
+        open={removeTarget != null}
+        title="Quitar ejercicio"
+        message="¿Quitar este ejercicio de la sesión? Las series de hoy se perderán."
+        confirmLabel="Quitar"
         destructive
-        onConfirm={handleDeleteSession}
-        onCancel={() => setConfirmDeleteSession(false)}
+        onConfirm={() => {
+          if (removeTarget) removeSessionExercise(session.id, removeTarget)
+        }}
+        onCancel={() => setRemoveTarget(null)}
       />
     </div>
   )
