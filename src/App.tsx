@@ -20,6 +20,7 @@ const titles: Record<TabId, string> = {
 
 function Shell() {
   const [tab, setTab] = useState<TabId>('gym')
+  const [gymSessionOpen, setGymSessionOpen] = useState(false)
   const { ready } = useApp()
 
   if (!ready) {
@@ -28,14 +29,22 @@ function Shell() {
     )
   }
 
+  const layoutVariant = tab === 'gym' && gymSessionOpen ? 'compact' : 'default'
+
   return (
     <>
-      <Layout title={titles[tab]} subtitle={subtitles[tab]}>
-        {tab === 'gym' && <GymTab />}
+      <Layout title={titles[tab]} subtitle={subtitles[tab]} variant={layoutVariant}>
+        {tab === 'gym' && <GymTab onSessionViewChange={setGymSessionOpen} />}
         {tab === 'salud' && <SaludTab />}
         {tab === 'stats' && <StatsTab />}
       </Layout>
-      <BottomNav active={tab} onChange={setTab} />
+      <BottomNav
+        active={tab}
+        onChange={(t) => {
+          setTab(t)
+          if (t !== 'gym') setGymSessionOpen(false)
+        }}
+      />
     </>
   )
 }

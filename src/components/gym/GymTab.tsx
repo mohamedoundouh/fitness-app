@@ -1,21 +1,36 @@
 ﻿import { useMemo, useState } from 'react'
-import { CalendarPlus, ChevronRight, ListOrdered, Trash2 } from 'lucide-react'
+import { CalendarDays, ChevronRight, ListOrdered } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { formatDisplayDate, todayIso } from '../../lib/stats'
 import { Button, Card, EmptyState, Input, SectionTitle } from '../ui'
 import { ExerciseCatalog } from './ExerciseCatalog'
 import { SessionDetail } from './SessionDetail'
 
-export function GymTab() {
+interface GymTabProps {
+  onSessionViewChange?: (inSession: boolean) => void
+}
+
+export function GymTab({ onSessionViewChange }: GymTabProps) {
   const { data, addSession } = useApp()
   const [pickDate, setPickDate] = useState(todayIso())
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [showCatalog, setShowCatalog] = useState(false)
+  const [showOtherDate, setShowOtherDate] = useState(false)
 
   const sessions = useMemo(
     () => [...(data?.sessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
     [data?.sessions],
   )
+
+  const openSession = (id: string) => {
+    setActiveSessionId(id)
+    onSessionViewChange?.(true)
+  }
+
+  const closeSession = () => {
+    setActiveSessionId(null)
+    onSessionViewChange?.(false)
+  }
 
   if (!data) return null
 
@@ -27,10 +42,10 @@ export function GymTab() {
           <SessionDetail
             session={session}
             exercises={data.exercises}
-            onBack={() => setActiveSessionId(null)}
+            onBack={closeSession}
             onOpenCatalog={() => setShowCatalog(true)}
           />
-          {showCatalog && <ExerciseCatalog onClose={() => setShowCatalog(false)} />}
+          {showCatalog ? <ExerciseCatalog onClose={() => setShowCatalog(false)} /> : null}
         </>
       )
     }
@@ -41,42 +56,47 @@ export function GymTab() {
     setPickDate(today)
     const existing = data.sessions.find((s) => s.date === today)
     if (existing) {
-      setActiveSessionId(existing.id)
+      openSession(existing.id)
       return
     }
     const id = addSession(today)
-    setActiveSessionId(id)
+    openSession(id)
   }
 
-  const handleAddDate = () => {
+  const handleOtherDate = () => {
     const existing = data.sessions.find((s) => s.date === pickDate)
     if (existing) {
-      setActiveSessionId(existing.id)
+      openSession(existing.id)
       return
     }
     const id = addSession(pickDate)
-    setActiveSessionId(id)
+    openSession(id)
   }
 
   return (
     <div className="space-y-4">
       <Card className="space-y-3">
         <SectionTitle>Nuevo día de entreno</SectionTitle>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input type="date" value={pickDate} onChange={(e) => setPickDate(e.target.value)} />
-          <Button className="shrink-0" onClick={handleAddDate}>
-            <CalendarPlus className="h-5 w-5" />
-            Añadir fecha
-          </Button>
-        </div>
-        <Button variant="secondary" className="w-full" onClick={handleToday}>
+        <Button className="w-full" onClick={handleToday}>
           Registrar hoy
         </Button>
+        <Button variant="secondary" className="w-full" onClick={() => setShowOtherDate((v) => !v)}>
+          <CalendarDays className="h-5 w-5" />
+          Otra fecha
+        </Button>
+        {showOtherDate ? (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input type="date" value={pickDate} onChange={(e) => setPickDate(e.target.value)} />
+            <Button variant="secondary" className="shrink-0" onClick={handleOtherDate}>
+              Abrir fecha
+            </Button>
+          </div>
+        ) : null}
       </Card>
 
       <div className="flex items-center justify-between">
         <SectionTitle>Historial</SectionTitle>
-        <Button variant="ghost" className="text-sm" onClick={() => setShowCatalog(true)}>
+        <Button variant="ghost" className="min-h-11 text-sm" onClick={() => setShowCatalog(true)}>
           <ListOrdered className="h-4 w-4" />
           Catálogo
         </Button>
@@ -85,7 +105,9 @@ export function GymTab() {
       {sessions.length === 0 ? (
         <EmptyState
           title="Sin entrenos aún"
-          description="Pulsa «Registrar hoy» para empezar a anotar series, repeticiones y peso."
+          description="Registra tu primer día para anotar series, repeticiones y peso."
+          actionLabel="Registrar hoy"
+          onAction={handleToday}
         />
       ) : (
         <ul className="space-y-2">
@@ -95,8 +117,8 @@ export function GymTab() {
               <li key={s.id}>
                 <button
                   type="button"
-                  onClick={() => setActiveSessionId(s.id)}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-slate-700/60 bg-surface-elevated px-4 py-3 text-left transition hover:border-accent/40"
+                  onClick={() => openSession(s.id)}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-2xl border border-slate-700/60 bg-surface-elevated px-4 py-3 text-left transition hover:border-accent/40"
                 >
                   <div className="flex-1">
                     <p className="font-medium capitalize text-slate-100">{formatDisplayDate(s.date)}</p>
@@ -112,26 +134,7 @@ export function GymTab() {
         </ul>
       )}
 
-      {showCatalog && <ExerciseCatalog onClose={() => setShowCatalog(false)} />}
+      {showCatalog ? <ExerciseCatalog onClose={() => setShowCatalog(false)} /> : null}
     </div>
-  )
-}
-
-export function DeleteSessionButton({ sessionId, onDone }: { sessionId: string; onDone?: () => void }) {
-  const { deleteSession } = useApp()
-  return (
-    <Button
-      variant="danger"
-      className="w-full"
-      onClick={() => {
-        if (confirm('¿Eliminar este día de entreno?')) {
-          deleteSession(sessionId)
-          onDone?.()
-        }
-      }}
-    >
-      <Trash2 className="h-4 w-4" />
-      Eliminar sesión
-    </Button>
   )
 }

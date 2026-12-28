@@ -7,6 +7,12 @@
   --color-accent: #22c55e;
   --color-accent-dim: #16a34a;
   --color-danger: #ef4444;
+  --color-macro-protein: #22c55e;
+  --color-macro-carbs: #fbbf24;
+  --color-macro-fat: #f472b6;
+  --color-chart-volume: #38bdf8;
+  --radius-touch: 0.75rem;
+  --touch-target: 2.75rem;
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
 }
 

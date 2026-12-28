@@ -1,4 +1,4 @@
-﻿import { useMemo } from 'react'
+﻿import { useMemo, useState } from 'react'
 import {
   Bar,
   BarChart,
@@ -12,33 +12,56 @@ import {
   YAxis,
 } from 'recharts'
 import { useApp } from '../../context/AppContext'
-import { macroSeries, sessionsPerWeek, volumePerWeek, weightSeries } from '../../lib/stats'
-import { Card, EmptyState, SectionTitle } from '../ui'
-
-const chartProps = {
-  margin: { top: 8, right: 8, left: -16, bottom: 0 },
-}
+import {
+  macroSeries,
+  pendingMacrosInRange,
+  sessionsPerWeek,
+  type StatsRange,
+  volumePerWeek,
+  weightSeries,
+} from '../../lib/stats'
+import { EmptyState, SectionTitle } from '../ui'
+import { ChartCard, chartMargin } from './ChartCard'
+import { StatsRangeChips } from './StatsRangeChips'
 
 export function StatsTab() {
   const { data } = useApp()
+  const [range, setRange] = useState<StatsRange>('12w')
 
-  const weight = useMemo(() => weightSeries(data?.healthLogs ?? []), [data?.healthLogs])
-  const frequency = useMemo(() => sessionsPerWeek(data?.sessions ?? []), [data?.sessions])
-  const volume = useMemo(() => volumePerWeek(data?.sessions ?? []), [data?.sessions])
-  const macros = useMemo(() => macroSeries(data?.healthLogs ?? []), [data?.healthLogs])
+  const weight = useMemo(() => weightSeries(data?.healthLogs ?? [], range), [data?.healthLogs, range])
+  const frequency = useMemo(() => sessionsPerWeek(data?.sessions ?? [], range), [data?.sessions, range])
+  const volume = useMemo(() => volumePerWeek(data?.sessions ?? [], range), [data?.sessions, range])
+  const macros = useMemo(() => macroSeries(data?.healthLogs ?? [], range), [data?.healthLogs, range])
+  const pendingMacros = useMemo(
+    () => pendingMacrosInRange(data?.healthLogs ?? [], range),
+    [data?.healthLogs, range],
+  )
 
   if (!data) return null
 
   const hasGym = data.sessions.length > 0
   const hasHealth = data.healthLogs.some((l) => l.weightKg != null)
 
-  return (
-    <div className="space-y-4">
-      <SectionTitle>Progreso</SectionTitle>
+  const freqEmpty = !hasGym || frequency.every((f) => f.count === 0)
+  const volEmpty = !hasGym || volume.every((v) => v.volume === 0)
 
-      <ChartCard title="Peso en el tiempo" empty={weight.length === 0} emptyText="Registra tu peso en Salud para ver la curva.">
+  const macroPartial =
+    macros.length > 0 && pendingMacros.length > 0
+      ? `Faltan datos de: ${pendingMacros.join(', ')}.`
+      : undefined
+
+  return (
+    <div className="space-y-4 pb-2">
+      <SectionTitle>Progreso</SectionTitle>
+      <StatsRangeChips value={range} onChange={setRange} />
+
+      <ChartCard
+        title="Peso en el tiempo"
+        state={weight.length === 0 ? 'empty' : weight.length === 1 ? 'single_point' : 'ready'}
+        emptyText="Registra tu peso en Salud para ver la curva."
+      >
         <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={weight} {...chartProps}>
+          <LineChart data={weight} margin={chartMargin}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} />
             <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} unit=" kg" />
@@ -46,87 +69,71 @@ export function StatsTab() {
               contentStyle={{ background: '#1e293b', border: '1px solid #475569', borderRadius: 12 }}
               labelStyle={{ color: '#e2e8f0' }}
             />
-            <Line type="monotone" dataKey="weight" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} name="Peso" />
+            <Line type="monotone" dataKey="weight" stroke="var(--color-macro-protein)" strokeWidth={2} dot={{ r: 3 }} name="Peso" />
           </LineChart>
         </ResponsiveContainer>
       </ChartCard>
 
       <ChartCard
         title="Frecuencia en gimnasio (por semana)"
-        empty={!hasGym || frequency.every((f) => f.count === 0)}
+        state={freqEmpty ? 'empty' : 'ready'}
         emptyText="Cuando registres entrenos, verás cuántos días entrenaste cada semana."
       >
         <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={frequency} {...chartProps}>
+          <BarChart data={frequency} margin={chartMargin}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis dataKey="week" tick={{ fill: '#94a3b8', fontSize: 10 }} />
             <YAxis allowDecimals={false} tick={{ fill: '#94a3b8', fontSize: 11 }} />
             <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid #475569', borderRadius: 12 }} />
-            <Bar dataKey="count" fill="#22c55e" name="Días" radius={[6, 6, 0, 0]} />
+            <Bar dataKey="count" fill="var(--color-accent)" name="Días" radius={[6, 6, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartCard>
 
       <ChartCard
         title="Volumen semanal (reps × kg)"
-        empty={!hasGym || volume.every((v) => v.volume === 0)}
+        state={volEmpty ? 'empty' : 'ready'}
         emptyText="Añade series con peso en Gimnasio para calcular el volumen total."
       >
         <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={volume} {...chartProps}>
+          <BarChart data={volume} margin={chartMargin}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis dataKey="week" tick={{ fill: '#94a3b8', fontSize: 10 }} />
             <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
             <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid #475569', borderRadius: 12 }} />
-            <Bar dataKey="volume" fill="#38bdf8" name="Volumen" radius={[6, 6, 0, 0]} />
+            <Bar dataKey="volume" fill="var(--color-chart-volume)" name="Volumen" radius={[6, 6, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartCard>
 
       <ChartCard
         title="Macros (cuando existan datos)"
-        empty={macros.length === 0}
+        state={
+          macros.length === 0 ? 'empty' : macroPartial ? 'partial_data' : macros.length === 1 ? 'single_point' : 'ready'
+        }
         emptyText="Opcional: anota proteína, carbos y grasas en Salud."
+        partialNote={macroPartial}
       >
         <ResponsiveContainer width="100%" height={240}>
-          <LineChart data={macros} {...chartProps}>
+          <LineChart data={macros} margin={chartMargin}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
             <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} />
             <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} unit=" g" />
             <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid #475569', borderRadius: 12 }} />
-            <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Line type="monotone" dataKey="protein" stroke="#22c55e" name="Proteína" dot={false} />
-            <Line type="monotone" dataKey="carbs" stroke="#fbbf24" name="Carbos" dot={false} />
-            <Line type="monotone" dataKey="fat" stroke="#f472b6" name="Grasas" dot={false} />
+            <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} verticalAlign="bottom" />
+            <Line type="monotone" dataKey="protein" stroke="var(--color-macro-protein)" name="Proteína" dot={false} />
+            <Line type="monotone" dataKey="carbs" stroke="var(--color-macro-carbs)" name="Carbos" dot={false} />
+            <Line type="monotone" dataKey="fat" stroke="var(--color-macro-fat)" name="Grasas" dot={false} />
           </LineChart>
         </ResponsiveContainer>
       </ChartCard>
 
-      {!hasGym && !hasHealth && (
+      {!hasGym && !hasHealth ? (
         <EmptyState
           title="Todavía no hay datos"
           description="Empieza en Gimnasio o Salud. Tus estadísticas aparecerán aquí automáticamente."
         />
-      )}
+      ) : null}
     </div>
-  )
-}
-
-function ChartCard({
-  title,
-  children,
-  empty,
-  emptyText,
-}: {
-  title: string
-  children: React.ReactNode
-  empty: boolean
-  emptyText: string
-}) {
-  return (
-    <Card>
-      <h3 className="mb-3 text-sm font-semibold text-slate-200">{title}</h3>
-      {empty ? <p className="py-8 text-center text-sm text-slate-500">{emptyText}</p> : children}
-    </Card>
   )
 }
