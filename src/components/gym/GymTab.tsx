@@ -23,12 +23,15 @@ export function GymTab() {
     const session = data.sessions.find((s) => s.id === activeSessionId)
     if (session) {
       return (
-        <SessionDetail
-          session={session}
-          exercises={data.exercises}
-          onBack={() => setActiveSessionId(null)}
-          onOpenCatalog={() => setShowCatalog(true)}
-        />
+        <>
+          <SessionDetail
+            session={session}
+            exercises={data.exercises}
+            onBack={() => setActiveSessionId(null)}
+            onOpenCatalog={() => setShowCatalog(true)}
+          />
+          {showCatalog && <ExerciseCatalog onClose={() => setShowCatalog(false)} />}
+        </>
       )
     }
   }
