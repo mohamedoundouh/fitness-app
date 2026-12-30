@@ -14,7 +14,22 @@ import {
 import { useApp } from '../../context/useApp'
 import { muscleWeekStats, statsAdvice } from '../../lib/advice'
 import { chartPresenceFromCount } from '../../lib/chartPresence'
-import { mlToGlasses, moodHint } from '../../lib/checkin'
+import { DataBackupSection } from '../DataBackupSection'
+import { moodHint } from '../../lib/checkin'
+import {
+  CHART_MARGIN,
+  chartXAxisProps,
+  chartYAxisIntegerProps,
+  chartYAxisProps,
+  formatChartNumberTick,
+} from '../../lib/chartAxes'
+import {
+  formatWaterLabel,
+  kpiHintWithDate,
+  latestCheckInWith,
+  latestHealthLogWithWeight,
+  latestWeightPair,
+} from '../../lib/metrics'
 import { muscleGroupLabel } from '../../lib/format'
 import { formatBmi, formatKg } from '../../lib/numbers'
 import {
@@ -44,7 +59,7 @@ import { ChartCard } from './ChartCard'
 import { StatsRangeChips } from './StatsRangeChips'
 
 const chartProps = {
-  margin: { top: 8, right: 12, left: 0, bottom: 4 },
+  margin: CHART_MARGIN,
 }
 
 export function StatsTab() {
@@ -62,9 +77,13 @@ export function StatsTab() {
   const steps = useMemo(() => stepsSeries(data?.checkIns ?? [], range), [data?.checkIns, range])
   const waist = useMemo(() => waistSeries(data?.checkIns ?? [], range), [data?.checkIns, range])
   const wellness = useMemo(() => wellnessSeries(data?.checkIns ?? [], range), [data?.checkIns, range])
+  const canonicalWeight = useMemo(
+    () => (data?.healthLogs ? latestHealthLogWithWeight(data.healthLogs)?.weightKg : undefined),
+    [data?.healthLogs],
+  )
   const proteinKg = useMemo(
-    () => proteinPerKgSeries(data?.healthLogs ?? [], data?.healthLogs.find((l) => l.weightKg != null)?.weightKg, range),
-    [data?.healthLogs, range],
+    () => proteinPerKgSeries(data?.healthLogs ?? [], canonicalWeight, range),
+    [data?.healthLogs, canonicalWeight, range],
   )
   const muscleWeek = useMemo(
     () => muscleWeekStats(data?.sessions ?? [], data?.exercises ?? []),
@@ -77,9 +96,9 @@ export function StatsTab() {
         data?.exercises ?? [],
         data?.checkIns ?? [],
         data?.healthLogs ?? [],
-        data?.healthLogs.find((l) => l.weightKg != null)?.weightKg,
+        canonicalWeight,
       ),
-    [data?.sessions, data?.exercises, data?.checkIns, data?.healthLogs],
+    [data?.sessions, data?.exercises, data?.checkIns, data?.healthLogs, canonicalWeight],
   )
 
   if (!data) return null
@@ -88,22 +107,25 @@ export function StatsTab() {
     .filter((s) => s.exercises.length > 0)
     .sort((a, b) => b.date.localeCompare(a.date))
   const hasGym = gymSessions.length > 0
-  const lastWeight = [...weight].at(-1)
-  const prevWeight = weight.length > 1 ? weight[weight.length - 2] : undefined
+  const weightPair = latestWeightPair(data.healthLogs)
+  const lastWeightEntry = weightPair?.current
   const delta =
-    lastWeight && prevWeight ? lastWeight.weight - prevWeight.weight : undefined
+    weightPair?.current.weightKg != null && weightPair.previous?.weightKg != null
+      ? weightPair.current.weightKg! - weightPair.previous.weightKg!
+      : undefined
   const sessionsInRange = frequency.reduce((n, f) => n + f.count, 0)
   const volumeInRange = volume.reduce((n, v) => n + v.volume, 0)
-  const bmi = formatBmi(lastWeight?.weight, data.profile.heightCm)
+  const bmi = formatBmi(lastWeightEntry?.weightKg, data.profile.heightCm)
   const freqEmpty = !hasGym || frequency.every((f) => f.count === 0)
   const volEmpty = !hasGym || volume.every((v) => v.volume === 0)
   const missingMacros = missingMacroLabels(macros)
   const macroPartial = macros.length > 0 && missingMacros.length > 0
   const tickInterval = axisTickInterval(range)
   const avgSleep = average(sleep.map((s) => s.sleep ?? 0).filter((n) => n > 0))
-  const lastMood = [...(data.checkIns ?? [])].filter((c) => c.mood != null).sort((a, b) => b.date.localeCompare(a.date))[0]
-  const lastWater = [...(data.checkIns ?? [])].filter((c) => c.waterMl != null).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const lastMood = latestCheckInWith(data.checkIns ?? [], 'mood')
+  const lastWater = latestCheckInWith(data.checkIns ?? [], 'waterMl')
   const lastProt = proteinKg.at(-1)
+  const lastSleepPoint = sleep.at(-1)
   const wellnessPartial =
     wellness.length > 0 &&
     wellness.some((w) => [w.mood, w.energy, w.stress].some((x) => x == null) && [w.mood, w.energy, w.stress].some((x) => x != null))
@@ -125,17 +147,29 @@ export function StatsTab() {
       ? {
           label: 'Sueño',
           value: `${avgSleep.toLocaleString('es-ES', { maximumFractionDigits: 1 })} h`,
-          hint: 'media',
+          hint: kpiHintWithDate('media', lastSleepPoint?.iso),
         }
       : null,
     lastMood?.mood != null
-      ? { label: 'Ánimo', value: moodHint(lastMood.mood) ?? String(lastMood.mood), hint: 'último' }
+      ? {
+          label: 'Ánimo',
+          value: moodHint(lastMood.mood) ?? String(lastMood.mood),
+          hint: kpiHintWithDate('último', lastMood.date),
+        }
       : null,
     lastWater?.waterMl != null
-      ? { label: 'Agua', value: `${mlToGlasses(lastWater.waterMl)} vasos`, hint: 'último' }
+      ? {
+          label: 'Agua',
+          value: formatWaterLabel(lastWater.waterMl),
+          hint: kpiHintWithDate('último', lastWater.date),
+        }
       : null,
     lastProt
-      ? { label: 'Proteína', value: `${lastProt.gKg.toLocaleString('es-ES')} g/kg`, hint: 'último' }
+      ? {
+          label: 'Proteína',
+          value: `${formatChartNumberTick(lastProt.gKg)} g/kg`,
+          hint: kpiHintWithDate('último', lastProt.iso),
+        }
       : null,
   ].filter((x): x is { label: string; value: string; hint: string } => x != null)
 
@@ -153,17 +187,20 @@ export function StatsTab() {
 
       <KpiStrip
         items={[
-          ...(lastWeight
+          ...(lastWeightEntry?.weightKg != null
             ? [
                 {
                   label: 'Peso',
-                  value: formatKg(lastWeight.weight),
+                  value: formatKg(lastWeightEntry.weightKg),
                   hint:
-                    delta == null
-                      ? bmi
-                        ? `IMC ${bmi}`
-                        : 'en Salud'
-                      : `${delta > 0 ? '+' : ''}${delta.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`,
+                    kpiHintWithDate(
+                      delta == null
+                        ? bmi
+                          ? `IMC ${bmi}`
+                          : 'en Salud'
+                        : `${delta > 0 ? '+' : ''}${delta.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`,
+                      lastWeightEntry.date,
+                    ),
                 },
               ]
             : []),
@@ -224,7 +261,7 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={weight} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <XAxis dataKey="date" {...chartXAxisProps} />
               <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={42} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
@@ -290,7 +327,7 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={bodyFat} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <XAxis dataKey="date" {...chartXAxisProps} />
               <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
@@ -311,7 +348,7 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={calories} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <XAxis dataKey="date" {...chartXAxisProps} />
               <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={42} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
@@ -341,7 +378,7 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={macros} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <XAxis dataKey="date" {...chartXAxisProps} />
               <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
@@ -368,7 +405,7 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={sleep} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <XAxis dataKey="date" {...chartXAxisProps} />
               <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
@@ -398,7 +435,7 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={wellness} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <XAxis dataKey="date" {...chartXAxisProps} />
               <YAxis domain={[1, 5]} tick={{ fill: '#94a3b8', fontSize: 11 }} width={28} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
@@ -421,9 +458,16 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={water} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
-              <YAxis allowDecimals={false} tick={{ fill: '#94a3b8', fontSize: 11 }} width={28} />
-              <Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [`${value} vasos`, 'Agua']} />
+              <XAxis dataKey="date" {...chartXAxisProps} />
+              <YAxis {...chartYAxisIntegerProps} />
+              <Tooltip
+                contentStyle={chartTooltipStyle}
+                formatter={(_, __, item) => {
+                  const payload = item?.payload as { glasses?: number; iso?: string } | undefined
+                  const glasses = payload?.glasses
+                  return glasses != null ? [`${glasses} vasos`, 'Agua'] : ['', 'Agua']
+                }}
+              />
               <Bar dataKey="glasses" fill="#38bdf8" name="Vasos" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -435,7 +479,7 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={steps} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <XAxis dataKey="date" {...chartXAxisProps} />
               <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={48} />
               <Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [value, 'Pasos']} />
               <Line type="monotone" dataKey="steps" stroke="#34d399" strokeWidth={2} dot={{ r: 3 }} name="Pasos" />
@@ -449,7 +493,7 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={waist} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <XAxis dataKey="date" {...chartXAxisProps} />
               <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
               <Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [`${value} cm`, 'Cintura']} />
               <Line type="monotone" dataKey="waist" stroke="#a78bfa" strokeWidth={2} dot={{ r: 3 }} name="Cintura" />
@@ -463,14 +507,23 @@ export function StatsTab() {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={proteinKg} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
-              <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
-              <Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [`${value} g/kg`, 'Proteína']} />
+              <XAxis dataKey="date" {...chartXAxisProps} />
+              <YAxis
+                domain={['auto', 'auto']}
+                {...chartYAxisProps}
+                tickFormatter={(v) => formatChartNumberTick(Number(v))}
+              />
+              <Tooltip
+                contentStyle={chartTooltipStyle}
+                formatter={(value) => [`${formatChartNumberTick(Number(value))} g/kg`, 'Proteína']}
+              />
               <Line type="monotone" dataKey="gKg" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} name="g/kg" />
             </LineChart>
           </ResponsiveContainer>
         </ChartCard>
       ) : null}
+
+      <DataBackupSection />
     </div>
   )
 }

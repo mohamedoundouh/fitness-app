@@ -10,7 +10,11 @@ import { Button, Card, EmptyState, Input, SectionTitle } from '../ui'
 import { ExerciseCatalog } from './ExerciseCatalog'
 import { SessionDetail } from './SessionDetail'
 
-export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => void }) {
+export function GymTab({
+  onSessionOpen,
+}: {
+  onSessionOpen?: (open: boolean, sessionDate?: string) => void
+}) {
   const { data, addSession } = useApp()
   const [pickDate, setPickDate] = useState(todayIso())
   const [showDatePicker, setShowDatePicker] = useState(false)
@@ -31,12 +35,13 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
     [data],
   )
 
-  const sessionOpen = Boolean(activeSessionId && data?.sessions.some((s) => s.id === activeSessionId))
+  const activeSession = activeSessionId ? data?.sessions.find((s) => s.id === activeSessionId) : undefined
+  const sessionOpen = Boolean(activeSession)
 
   useEffect(() => {
-    onSessionOpen?.(sessionOpen)
+    onSessionOpen?.(sessionOpen, activeSession?.date)
     return () => onSessionOpen?.(false)
-  }, [sessionOpen, onSessionOpen])
+  }, [sessionOpen, activeSession?.date, onSessionOpen])
 
   if (!data) return null
 
@@ -48,6 +53,7 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
           <SessionDetail
             session={session}
             exercises={data.exercises}
+            compactHeader
             initialPickGroup={pendingGroup}
             onBack={() => {
               setActiveSessionId(null)

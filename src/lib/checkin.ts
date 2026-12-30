@@ -105,7 +105,7 @@ export function checkInSummary(c: DailyCheckIn): string {
   if (c.sleepHours != null) parts.push(`${formatHours(c.sleepHours)} h sueño`)
   if (c.energy != null) parts.push(`energía ${c.energy}/5`)
   if (c.stress != null) parts.push(`estrés ${c.stress}/5`)
-  if (c.waterMl != null) parts.push(`${mlToGlasses(c.waterMl)} vasos`)
+  if (c.waterMl != null) parts.push(formatWaterShort(c.waterMl))
   if (c.steps != null) parts.push(`${c.steps.toLocaleString('es-ES')} pasos`)
   else if (c.activityLevel) parts.push(activityLabel(c.activityLevel) ?? c.activityLevel)
   if (c.measures?.waistCm != null) parts.push(`cintura ${c.measures.waistCm} cm`)
@@ -115,4 +115,14 @@ export function checkInSummary(c: DailyCheckIn): string {
 
 function formatHours(n: number): string {
   return n.toLocaleString('es-ES', { maximumFractionDigits: 1 })
+}
+
+/** "X vasos (Y L)" — misma etiqueta que KPIs y gráficos. */
+export function formatWaterShort(waterMl: number): string {
+  const glasses = mlToGlasses(waterMl)
+  const litersText = mlToLiters(waterMl).toLocaleString('es-ES', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })
+  return `${glasses} vasos (${litersText} L)`
 }

@@ -33,7 +33,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger' }) {
   const variants = {
     primary: 'bg-accent text-slate-950 hover:bg-accent-dim active:scale-[0.98]',
-    secondary: 'bg-surface-muted text-slate-100 hover:bg-slate-600',
+    secondary: 'border border-slate-500 bg-slate-800 text-slate-50 hover:bg-slate-700',
     ghost: 'bg-transparent text-slate-300 hover:bg-slate-800',
     danger: 'bg-danger/20 text-red-300 hover:bg-danger/30',
   }
@@ -270,7 +270,9 @@ export function FilterChip({
       onClick={onClick}
       className={cn(
         'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-4 text-sm font-medium transition',
-        active ? 'bg-accent text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700',
+        active
+          ? 'bg-accent text-slate-950'
+          : 'border border-slate-600 bg-transparent text-slate-200 hover:border-slate-500',
       )}
     >
       {children}

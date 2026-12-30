@@ -169,7 +169,9 @@ export function ScaleChips({
             onClick={() => onChange(active ? undefined : opt.value)}
             className={cn(
               'inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-radius-md px-2 text-sm font-medium transition',
-              active ? 'bg-accent text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700',
+              active
+                ? 'bg-accent text-slate-950'
+                : 'border border-slate-600 bg-transparent text-slate-200 hover:border-slate-500',
             )}
           >
             <span className="flex flex-col items-center leading-tight">

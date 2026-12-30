@@ -43,3 +43,14 @@ Tarjetas cortas con disclaimer. Lógica y umbrales en `src/lib/advice.ts`:
 - **Carga estancada:** ACSM/NSCA, sobrecarga progresiva.
 
 Botones accionables abren el picker de ejercicios filtrado por el grupo sugerido.
+
+**Silenciar hoy** oculta una tarjeta hasta el día siguiente (`localStorage`). Los consejos de semana muestran la ventana lun–dom debajo del listado.
+
+## Copia de seguridad (JSON)
+
+En **Salud** (al final) y **Estadísticas** (pie de página):
+
+1. **Exportar JSON** — descarga `fitness-backup-AAAA-MM-DD.json` con `schemaVersion: 3` y todos los datos (`sessions`, `healthLogs`, `checkIns`, catálogo, perfil).
+2. **Importar JSON** — selector de archivo, validación de esquema (v2 o v3), vista previa de recuentos y **ConfirmDialog** antes de sobrescribir IndexedDB.
+
+La agua se guarda siempre en mililitros (`waterMl`); en pantalla se muestra como `X vasos (Y L)` (vaso = 250 ml).

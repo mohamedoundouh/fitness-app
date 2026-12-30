@@ -1,4 +1,5 @@
-﻿import { endOfWeek, isWithinInterval, parseISO, startOfWeek } from 'date-fns'
+﻿import { endOfWeek, format, isWithinInterval, parseISO, startOfWeek } from 'date-fns'
+import { es } from 'date-fns/locale'
 import { muscleGroupLabel } from './format'
 import type { DailyCheckIn, Exercise, GymSession, HealthLog } from './types'
 
@@ -114,6 +115,14 @@ function thisWeekWindow(now = new Date()) {
     start: startOfWeek(now, { weekStartsOn: 1 }),
     end: endOfWeek(now, { weekStartsOn: 1 }),
   }
+}
+
+/** Etiqueta lun–dom de la semana actual (es-ES). */
+export function weekWindowLabel(now = new Date()): string {
+  const { start, end } = thisWeekWindow(now)
+  const a = format(start, 'EEE', { locale: es })
+  const b = format(end, 'EEE', { locale: es })
+  return `Esta semana: ${a}–${b}`
 }
 
 export function sessionsInCurrentWeek(sessions: GymSession[], now = new Date()): GymSession[] {
