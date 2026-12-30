@@ -1,5 +1,5 @@
 ﻿import { AnimatePresence } from 'framer-motion'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { AppProvider } from './context/AppContext'
 import { useApp } from './context/useApp'
 import { format, parseISO } from 'date-fns'
@@ -55,7 +55,7 @@ function Shell() {
     return <OnboardingFlow onComplete={(payload) => completeOnboarding(payload)} />
   }
 
-  if (isPinConfigured(data.userProfile) && !pinUnlocked) {
+  if (pinRequired && !pinUnlocked) {
     return <PinGate profile={data.userProfile} onUnlock={() => setPinUnlocked(true)} />
   }
 
