@@ -235,6 +235,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
             session.rpe = rpe
           }
         }),
+      replaceAppData: (next) => {
+        setData(next)
+        void saveAppData(next).catch(() => {
+          showFlash('No se han podido guardar los datos importados', 'error')
+        })
+      },
     }),
     [data, ready, loadError, retryLoad, flash, showFlash, clearFlash, mutate],
   )

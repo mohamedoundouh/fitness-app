@@ -3,17 +3,20 @@ import { ArrowLeft, MoreVertical, Plus } from 'lucide-react'
 import { rpeLabel } from '../../lib/checkin'
 import { formatDisplayDate, volumeForSession } from '../../lib/stats'
 import { formatVolume } from '../../lib/numbers'
+import { cn } from '../../lib/cn'
 import type { GymSession } from '../../lib/types'
 import { Button, IconButton } from '../ui'
 
 export function SessionToolbar({
   session,
+  compactTitle,
   onBack,
   onAddExercise,
   onOpenCatalog,
   onDelete,
 }: {
   session: GymSession
+  compactTitle?: boolean
   onBack: () => void
   onAddExercise: () => void
   onOpenCatalog: () => void
@@ -86,8 +89,10 @@ export function SessionToolbar({
         </div>
       </div>
       <div>
-        <h2 className="text-xl font-bold capitalize text-white">{formatDisplayDate(session.date)}</h2>
-        <p className="mt-1 text-sm text-slate-400">
+        {compactTitle ? null : (
+          <h2 className="text-xl font-bold capitalize text-white">{formatDisplayDate(session.date)}</h2>
+        )}
+        <p className={cn('text-sm text-slate-400', compactTitle ? '' : 'mt-1')}>
           {exerciseCount} ejercicio{exerciseCount === 1 ? '' : 's'} · {setCount} serie{setCount === 1 ? '' : 's'}
           {volume > 0 ? ` · ${formatVolume(volume)}` : ''}
           {session.rpe != null ? ` · ${rpeLabel(session.rpe)}` : ''}
