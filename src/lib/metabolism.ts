@@ -1,4 +1,4 @@
-import type { ActivityLevel, MetabolicSex, TrainingGoal } from './types'
+﻿import type { ActivityLevel, MetabolicSex, TrainingGoal } from './types'
 
 export const ACTIVITY_TDEE_FACTOR: Record<ActivityLevel, number> = {
   sedentary: 1.2,

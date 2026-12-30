@@ -1,4 +1,4 @@
-import type { HealthLog, QuickMeal } from './types'
+﻿import type { HealthLog, QuickMeal } from './types'
 
 export interface DayMacroTotals {
   calories: number
