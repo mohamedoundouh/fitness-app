@@ -5,6 +5,11 @@ import { muscleGroupLabel } from '../../lib/format'
 import { formatVolume } from '../../lib/numbers'
 import { formatSetPreview, lastWorkingSets } from '../../lib/stats'
 import { bestEstimatedOneRmForSessionExercise, formatEstimatedOneRm } from '../../lib/strength'
+import {
+  formatLoadSuggestion,
+  lastSessionRpeBefore,
+  loadSuggestionFromSessionRpe,
+} from '../../lib/trainingEngine'
 import { Button, Card, IconButton } from '../ui'
 import { SetRow, SetsHeader } from './SetRow'
 
@@ -17,6 +22,7 @@ export function ExerciseCard({
   onUpdateSet,
   onDeleteSet,
   onSetComplete,
+  prSetIds,
 }: {
   sessionId: string
   sessionExercise: SessionExercise
@@ -25,7 +31,8 @@ export function ExerciseCard({
   onAddSet: () => void
   onUpdateSet: (setId: string, patch: { reps?: number; kg?: number }) => void
   onDeleteSet: (setId: string) => void
-  onSetComplete?: () => void
+  onSetComplete?: (setId: string, values: { reps: number; kg: number }) => void
+  prSetIds?: ReadonlySet<string>
 }) {
   const { data } = useApp()
   const name = exercise?.name ?? 'Ejercicio eliminado'
@@ -33,6 +40,11 @@ export function ExerciseCard({
   const volume = sessionExercise.sets.reduce((t, s) => t + s.reps * s.kg, 0)
   const previous = exercise && data ? lastWorkingSets(data.sessions, exercise.id, sessionId) : []
   const previousPreview = previous.length ? formatSetPreview(previous) : null
+  const lastRpe =
+    exercise && data
+      ? lastSessionRpeBefore(data.sessions, exercise.id, sessionId)
+      : undefined
+  const loadHint = loadSuggestionFromSessionRpe(lastRpe)
   const e1rm = bestEstimatedOneRmForSessionExercise(sessionExercise)
   const mobility =
     sessionExercise.category === 'mobility' && sessionExercise.durationMinutes != null
@@ -54,6 +66,9 @@ export function ExerciseCard({
           {previousPreview ? (
             <p className="mt-1 text-xs text-slate-500">Última vez: {previousPreview}</p>
           ) : null}
+          {loadHint && exercise ? (
+            <p className="mt-1 text-xs text-accent/90">{formatLoadSuggestion(data?.userProfile, loadHint)}</p>
+          ) : null}
         </div>
         <IconButton label={`Quitar ${name}`} variant="danger" onClick={onRemove}>
           <Trash2 className="h-5 w-5" />
@@ -74,7 +89,8 @@ export function ExerciseCard({
               set={set}
               onChange={(patch) => onUpdateSet(set.id, patch)}
               onDelete={() => onDeleteSet(set.id)}
-              onSetComplete={onSetComplete}
+              onSetComplete={(values) => onSetComplete?.(set.id, values)}
+              isPr={prSetIds?.has(set.id)}
             />
           ))}
         </div>

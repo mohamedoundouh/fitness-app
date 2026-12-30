@@ -11,16 +11,17 @@ export function SetRow({
   onChange,
   onDelete,
   onSetComplete,
+  isPr,
 }: {
   index: number
   set: WorkoutSet
   onChange: (patch: Partial<Pick<WorkoutSet, 'reps' | 'kg'>>) => void
   onDelete: () => void
-  onSetComplete?: () => void
+  onSetComplete?: (values: { reps: number; kg: number }) => void
+  isPr?: boolean
 }) {
   const startX = useRef<number | null>(null)
   const dragging = useRef(false)
-
   const onTouchStart = (e: TouchEvent) => {
     startX.current = e.touches[0]?.clientX ?? null
     dragging.current = true
@@ -35,8 +36,10 @@ export function SetRow({
     if (delta >= SWIPE_DELETE_PX) onDelete()
   }
 
-  const maybeComplete = () => {
-    if (set.reps > 0) onSetComplete?.()
+  const maybeComplete = (reps: number | undefined, kg: number | undefined) => {
+    const r = reps ?? set.reps
+    const k = kg ?? set.kg
+    if (r > 0) onSetComplete?.({ reps: r, kg: k })
   }
 
   return (
@@ -46,7 +49,17 @@ export function SetRow({
       onTouchEnd={onTouchEnd}
     >
       <div className="grid grid-cols-[1.75rem_1fr_1fr_2.75rem] items-center gap-2 rounded-radius-md">
-        <span className="text-center text-sm font-semibold tabular-nums text-slate-500">{index + 1}</span>
+        <span className="relative text-center text-sm font-semibold tabular-nums text-slate-500">
+          {index + 1}
+          {isPr ? (
+            <span
+              className="absolute -right-1 -top-2 rounded-radius-sm bg-accent/20 px-1 text-[9px] font-bold uppercase tracking-wide text-accent"
+              title="Récord personal"
+            >
+              PR
+            </span>
+          ) : null}
+        </span>
         <NumericInput
           id={`reps-${set.id}`}
           aria-label={`Repeticiones serie ${index + 1}`}
@@ -54,7 +67,7 @@ export function SetRow({
           min={0}
           value={set.reps}
           onValueChange={(n) => onChange({ reps: n ?? 0 })}
-          onCommit={maybeComplete}
+          onCommit={(reps) => maybeComplete(reps, set.kg)}
           className="px-2 text-center text-lg font-semibold tabular-nums"
         />
         <NumericInput
@@ -64,7 +77,7 @@ export function SetRow({
           min={0}
           value={set.kg}
           onValueChange={(n) => onChange({ kg: n ?? 0 })}
-          onCommit={maybeComplete}
+          onCommit={(kg) => maybeComplete(set.reps, kg)}
           className="px-2 text-center text-lg font-semibold tabular-nums"
         />
         <IconButton label={`Eliminar serie ${index + 1}`} variant="danger" onClick={onDelete}>

@@ -205,7 +205,7 @@ export function NumericInput({
   disabled?: boolean
   className?: string
   'aria-label'?: string
-  onCommit?: () => void
+  onCommit?: (committed: number | undefined) => void
 }) {
   const [draft, setDraft] = useState(value == null ? '' : String(value).replace('.', ','))
   const focused = useRef(false)
@@ -216,17 +216,18 @@ export function NumericInput({
     }
   }, [value])
 
-  const commit = (raw: string) => {
+  const commit = (raw: string): number | undefined => {
     const parsed = parseLocaleNumber(raw)
     if (parsed == null) {
       onValueChange(undefined)
-      return
+      return undefined
     }
     let next = mode === 'numeric' ? Math.round(parsed) : roundTo(parsed, decimals)
     if (min != null) next = Math.max(min, next)
     if (max != null) next = Math.min(max, next)
     onValueChange(next)
     setDraft(String(next).replace('.', ','))
+    return next
   }
 
   return (
@@ -259,8 +260,8 @@ export function NumericInput({
       }}
       onBlur={() => {
         focused.current = false
-        commit(draft)
-        onCommit?.()
+        const committed = commit(draft)
+        onCommit?.(committed)
       }}
     />
   )
