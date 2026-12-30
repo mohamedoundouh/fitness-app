@@ -3,7 +3,7 @@ import { FIELD_HELP_GLOSSARY } from './fieldHelpGlossary'
 
 describe('FIELD_HELP_GLOSSARY', () => {
   it('defines all Lote A terms with title and body', () => {
-    const keys = ['tdee', 'tmb', 'rpe', 'oneRm', 'navyBf', 'hrv'] as const
+    const keys = ['tdee', 'tmb', 'rpe', 'oneRm', 'navyBf', 'hrv', 'calorieGoal'] as const
     for (const key of keys) {
       const entry = FIELD_HELP_GLOSSARY[key]
       expect(entry.title.length).toBeGreaterThan(0)

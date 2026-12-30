@@ -1,4 +1,5 @@
-﻿import type { ActivityLevel, MetabolicSex, TrainingGoal } from './types'
+﻿import { goalCalorieFactor } from './calorieGoal'
+import type { ActivityLevel, MetabolicSex, TrainingGoal } from './types'
 
 export const ACTIVITY_TDEE_FACTOR: Record<ActivityLevel, number> = {
   sedentary: 1.2,
@@ -56,19 +57,6 @@ export function mifflinStJeorBmr(
 
 export function tdeeFromBmr(bmr: number, activityLevel: ActivityLevel): number {
   return Math.round(bmr * ACTIVITY_TDEE_FACTOR[activityLevel])
-}
-
-function goalCalorieFactor(goal: TrainingGoal | undefined): number {
-  switch (goal) {
-    case 'perdida_grasa':
-      return 0.85
-    case 'hipertrofia':
-    case 'fuerza':
-      return 1.05
-    case 'salud':
-    default:
-      return 1
-  }
 }
 
 function proteinPerKg(goal: TrainingGoal | undefined): number {

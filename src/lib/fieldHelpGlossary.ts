@@ -1,5 +1,5 @@
 ﻿/** Claves del glosario contextual (FieldHelp). */
-export type FieldHelpTerm = 'tdee' | 'tmb' | 'rpe' | 'oneRm' | 'navyBf' | 'hrv'
+export type FieldHelpTerm = 'tdee' | 'tmb' | 'rpe' | 'oneRm' | 'navyBf' | 'hrv' | 'calorieGoal'
 
 export interface FieldHelpEntry {
   title: string
@@ -30,5 +30,9 @@ export const FIELD_HELP_GLOSSARY: Record<FieldHelpTerm, FieldHelpEntry> = {
   hrv: {
     title: 'HRV',
     body: 'Variabilidad de la frecuencia cardíaca (ms). Suele bajar con estrés o fatiga acumulada y subir con buena recuperación. Los valores varían entre personas; úsalo como tendencia, no diagnóstico.',
+  },
+  calorieGoal: {
+    title: 'Objetivo calórico',
+    body: 'A partir de la TMB (Mifflin–St Jeor), multiplicamos por tu actividad (TDEE) y ajustamos según objetivo: pérdida de grasa ~15 % menos, hipertrofia/fuerza ~5 % más, salud ~mantenimiento. Las macros usan proteína g/kg y ~27,5 % de kcal en grasa; el resto a carbohidratos.',
   },
 }
