@@ -19,8 +19,8 @@ import { moodHint } from '../../lib/checkin'
 import {
   CHART_MARGIN,
   chartXAxisProps,
+  chartYAxisDecimalProps,
   chartYAxisIntegerProps,
-  chartYAxisProps,
   formatChartNumberTick,
 } from '../../lib/chartAxes'
 import {
@@ -510,11 +510,7 @@ export function StatsTab() {
             <LineChart data={proteinKg} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
               <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis
-                domain={['auto', 'auto']}
-                {...chartYAxisProps}
-                tickFormatter={(v) => formatChartNumberTick(Number(v))}
-              />
+              <YAxis domain={['auto', 'auto']} {...chartYAxisDecimalProps} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
                 formatter={(value) => [`${formatChartNumberTick(Number(value))} g/kg`, 'Proteína']}

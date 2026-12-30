@@ -37,6 +37,13 @@ export function latestCheckInWith<T extends keyof DailyCheckIn>(
   return sortByDateDesc(checkIns).find((c) => c[field] != null)
 }
 
+export function latestHealthLogWith<T extends keyof HealthLog>(
+  healthLogs: HealthLog[],
+  field: T,
+): HealthLog | undefined {
+  return sortByDateDesc(healthLogs).find((l) => l[field] != null)
+}
+
 export { formatWaterShort as formatWaterLabel }
 
 /** Hint para KPIs cuando el dato no es de hoy (fecha corta es-ES). */

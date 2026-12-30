@@ -7,17 +7,22 @@ export type FlashTone = 'ok' | 'error'
 export function FlashMessage({
   message,
   tone = 'ok',
+  undoLabel,
+  onUndo,
   onDismiss,
 }: {
   message: string | null
   tone?: FlashTone
+  undoLabel?: string
+  onUndo?: () => void
   onDismiss: () => void
 }) {
   useEffect(() => {
     if (!message) return
-    const t = window.setTimeout(onDismiss, 3600)
+    const delay = onUndo ? 8000 : 3600
+    const t = window.setTimeout(onDismiss, delay)
     return () => window.clearTimeout(t)
-  }, [message, onDismiss])
+  }, [message, onDismiss, onUndo])
 
   if (!message) return null
 
@@ -39,6 +44,18 @@ export function FlashMessage({
         <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" aria-hidden />
       )}
       <p className="flex-1 text-sm font-medium text-slate-100">{message}</p>
+      {onUndo && undoLabel ? (
+        <button
+          type="button"
+          className="shrink-0 rounded-radius-md px-3 py-2 text-sm font-semibold text-accent hover:bg-slate-800"
+          onClick={() => {
+            onUndo()
+            onDismiss()
+          }}
+        >
+          {undoLabel}
+        </button>
+      ) : null}
       <button
         type="button"
         className="flex h-11 w-11 items-center justify-center rounded-radius-md text-slate-400 hover:bg-slate-800 hover:text-slate-200"

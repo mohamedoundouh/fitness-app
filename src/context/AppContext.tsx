@@ -35,6 +35,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const showFlash = useCallback((message: string, tone: FlashTone = 'ok') => {
     setFlash({ message, tone })
   }, [])
+  const showFlashUndo = useCallback((message: string, onUndo: () => void) => {
+    setFlash({ message, tone: 'ok', undoLabel: 'Deshacer', onUndo })
+  }, [])
   const clearFlash = useCallback(() => setFlash(null), [])
   const retryLoad = useCallback(() => {
     setReady(false)
@@ -85,6 +88,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       retryLoad,
       flash,
       showFlash,
+      showFlashUndo,
       clearFlash,
       updateProfile: (patch) =>
         mutate((d) => {
@@ -174,6 +178,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const se = findSessionExercise(d, sessionId, sessionExerciseId)
           if (!se) return
           se.sets = se.sets.filter((s) => s.id !== setId)
+        }),
+      restoreSet: (sessionId, sessionExerciseId, set, index) =>
+        mutate((d) => {
+          const se = findSessionExercise(d, sessionId, sessionExerciseId)
+          if (!se) return
+          if (se.sets.some((s) => s.id === set.id)) return
+          const at = Math.min(Math.max(0, index), se.sets.length)
+          se.sets.splice(at, 0, { ...set })
         }),
       upsertHealthLog: (log) =>
         mutate((d) => {
@@ -311,7 +323,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         })
       },
     }),
-    [data, ready, loadError, retryLoad, flash, showFlash, clearFlash, mutate],
+    [data, ready, loadError, retryLoad, flash, showFlash, showFlashUndo, clearFlash, mutate],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

@@ -82,7 +82,7 @@ export function DataBackupSection() {
     (!pending.preview.hasUserProfile || !pending.preview.hasRoutinePrefs)
 
   return (
-    <Card className="space-y-3">
+    <Card id="data-backup-section" className="space-y-3 scroll-mt-24">
       <div>
         <h3 className="text-sm font-semibold text-slate-200">Copia de seguridad</h3>
         <p className="mt-1 text-sm text-slate-400">

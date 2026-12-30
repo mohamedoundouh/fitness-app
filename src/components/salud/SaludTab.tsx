@@ -2,13 +2,19 @@
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import { recoveryAdvice } from '../../lib/advice'
-import { checkInSummary } from '../../lib/checkin'
-import { latestHealthLogWithWeight } from '../../lib/metrics'
+import { checkInSummary, moodHint, formatWaterShort } from '../../lib/checkin'
+import {
+  kpiHintWithDate,
+  latestCheckInWith,
+  latestHealthLogWith,
+  latestHealthLogWithWeight,
+  latestWeightPair,
+} from '../../lib/metrics'
 import { formatDisplayDate, todayIso } from '../../lib/stats'
-import { formatBmi } from '../../lib/numbers'
+import { formatBmi, formatKg } from '../../lib/numbers'
 import type { DailyCheckIn, HealthLog } from '../../lib/types'
-import { Button, EmptyState, IconButton, Input, NumericInput } from '../ui'
-import { CompactMetric, HeroMetric, OptionalChip, QuestionCard } from '../data-entry'
+import { Button, Card, EmptyState, IconButton, Input, NumericInput } from '../ui'
+import { CompactMetric, HeroMetric, KpiStrip, OptionalChip, QuestionCard } from '../data-entry'
 import { AdviceList } from '../advice/AdviceCard'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { DataBackupSection } from '../DataBackupSection'
@@ -58,6 +64,63 @@ export function SaludTab() {
     const weight = data ? latestHealthLogWithWeight(data.healthLogs)?.weightKg : undefined
     return recoveryAdvice(data?.checkIns ?? [], data?.healthLogs ?? [], weight, data?.userProfile)
   }, [data?.checkIns, data?.healthLogs, data?.userProfile])
+
+  const saludKpis = useMemo(() => {
+    if (!data) return []
+    const weightPair = latestWeightPair(data.healthLogs)
+    const lastWeight = weightPair?.current
+    const delta =
+      weightPair?.current.weightKg != null && weightPair.previous?.weightKg != null
+        ? weightPair.current.weightKg! - weightPair.previous.weightKg!
+        : undefined
+    const lastMood = latestCheckInWith(data.checkIns ?? [], 'mood')
+    const lastWater = latestCheckInWith(data.checkIns ?? [], 'waterMl')
+    const lastSleep = latestCheckInWith(data.checkIns ?? [], 'sleepHours')
+    const lastBodyFat = latestHealthLogWith(data.healthLogs, 'bodyFat')
+
+    return [
+      lastWeight?.weightKg != null
+        ? {
+            label: 'Peso',
+            value: formatKg(lastWeight.weightKg),
+            hint: kpiHintWithDate(
+              delta == null
+                ? 'último'
+                : `${delta > 0 ? '+' : ''}${delta.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`,
+              lastWeight.date,
+            ),
+          }
+        : null,
+      lastMood?.mood != null
+        ? {
+            label: 'Ánimo',
+            value: moodHint(lastMood.mood) ?? String(lastMood.mood),
+            hint: kpiHintWithDate('último', lastMood.date),
+          }
+        : null,
+      lastWater?.waterMl != null
+        ? {
+            label: 'Agua',
+            value: formatWaterShort(lastWater.waterMl),
+            hint: kpiHintWithDate('último', lastWater.date),
+          }
+        : null,
+      lastSleep?.sleepHours != null
+        ? {
+            label: 'Sueño',
+            value: `${lastSleep.sleepHours.toLocaleString('es-ES', { maximumFractionDigits: 1 })} h`,
+            hint: kpiHintWithDate('último', lastSleep.date),
+          }
+        : null,
+      lastBodyFat?.bodyFat != null
+        ? {
+            label: 'Grasa',
+            value: `${lastBodyFat.bodyFat}%`,
+            hint: kpiHintWithDate('último', lastBodyFat.date),
+          }
+        : null,
+    ].filter((x): x is { label: string; value: string; hint: string } => x != null)
+  }, [data])
 
   if (!data) return null
 
@@ -168,6 +231,7 @@ export function SaludTab() {
   return (
     <div className="space-y-4 pb-4">
       <UserProfileSection />
+      {saludKpis.length > 0 ? <KpiStrip items={saludKpis} /> : null}
       <DailyCheckInCard date={checkInDate} onDateChange={setCheckInDate} />
       <AdviceList items={recovery} />
 
@@ -400,6 +464,20 @@ export function SaludTab() {
           ))}
         </ul>
       )}
+
+      <Card className="space-y-2">
+        <h3 className="text-sm font-semibold text-slate-200">Privacidad</h3>
+        <p className="text-sm text-slate-400">
+          Tus registros viven solo en este navegador (IndexedDB). No hay cuenta en la nube ni sincronización automática.
+        </p>
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={() => document.getElementById('data-backup-section')?.scrollIntoView({ behavior: 'smooth' })}
+        >
+          Ir a exportar copia
+        </Button>
+      </Card>
 
       <DataBackupSection />
 
