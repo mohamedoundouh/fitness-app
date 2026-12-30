@@ -1,4 +1,6 @@
-﻿import type { AdviceItem } from '../../lib/advice'
+﻿import { useMemo, useState } from 'react'
+import { weekWindowLabel, type AdviceItem } from '../../lib/advice'
+import { filterSilencedAdvice, silenceAdviceForToday } from '../../lib/advicePrefs'
 import { Button, Card } from '../ui'
 
 const KIND_LABEL: Record<AdviceItem['kind'], string> = {
@@ -16,31 +18,53 @@ export function AdviceList({
   items: AdviceItem[]
   onAction?: (item: AdviceItem) => void
 }) {
-  if (items.length === 0) return null
+  const [silenceNonce, setSilenceNonce] = useState(0)
+  const visible = useMemo(() => filterSilencedAdvice(items), [items, silenceNonce])
+  if (visible.length === 0) return null
+  const hasWeek = visible.some((i) => i.kind === 'week')
   return (
-    <ul className="space-y-2">
-      {items.map((item) => (
-        <li key={item.id}>
-          <AdviceCard item={item} onAction={onAction} />
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2">
+      {hasWeek ? <p className="text-xs text-slate-500">{weekWindowLabel()}</p> : null}
+      <ul className="space-y-2">
+        {visible.map((item) => (
+          <li key={item.id}>
+            <AdviceCard
+              item={item}
+              onAction={onAction}
+              onSilence={() => {
+                silenceAdviceForToday(item.id)
+                setSilenceNonce((n) => n + 1)
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
 export function AdviceCard({
   item,
   onAction,
+  onSilence,
 }: {
   item: AdviceItem
   onAction?: (item: AdviceItem) => void
+  onSilence?: () => void
 }) {
   return (
     <Card className="space-y-2 border-accent/20 bg-slate-900/40 p-3">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
           {KIND_LABEL[item.kind]}
         </span>
+        <button
+          type="button"
+          className="text-[11px] font-medium text-slate-500 underline-offset-2 hover:text-slate-300 hover:underline"
+          onClick={() => onSilence?.()}
+        >
+          Silenciar hoy
+        </button>
       </div>
       <p className="font-semibold text-slate-100">{item.title}</p>
       <p className="text-sm leading-relaxed text-slate-400">{item.body}</p>

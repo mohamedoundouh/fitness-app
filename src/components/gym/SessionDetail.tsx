@@ -16,9 +16,10 @@ interface Props {
   onBack: () => void
   onOpenCatalog: () => void
   initialPickGroup?: string
+  compactHeader?: boolean
 }
 
-export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initialPickGroup }: Props) {
+export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initialPickGroup, compactHeader }: Props) {
   const {
     data,
     addExerciseToSession,
@@ -57,6 +58,7 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
     <div className="space-y-4">
       <SessionToolbar
         session={session}
+        compactTitle={compactHeader}
         onBack={onBack}
         onAddExercise={() => openPicker()}
         onOpenCatalog={onOpenCatalog}

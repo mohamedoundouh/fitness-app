@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import { recoveryAdvice } from '../../lib/advice'
 import { checkInSummary } from '../../lib/checkin'
+import { latestHealthLogWithWeight } from '../../lib/metrics'
 import { formatDisplayDate, todayIso } from '../../lib/stats'
 import { formatBmi } from '../../lib/numbers'
 import type { DailyCheckIn, HealthLog } from '../../lib/types'
@@ -10,6 +11,7 @@ import { Button, EmptyState, IconButton, Input, NumericInput } from '../ui'
 import { CompactMetric, HeroMetric, OptionalChip, QuestionCard } from '../data-entry'
 import { AdviceList } from '../advice/AdviceCard'
 import { ConfirmDialog } from '../ConfirmDialog'
+import { DataBackupSection } from '../DataBackupSection'
 import { DailyCheckInCard } from './DailyCheckInCard'
 
 type LogDraft = Omit<HealthLog, 'id'>
@@ -50,13 +52,9 @@ export function SaludTab() {
   const [showProfile, setShowProfile] = useState(false)
   const [heightDraft, setHeightDraft] = useState<number | undefined>(undefined)
 
-  const logs = useMemo(
-    () => [...(data?.healthLogs ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
-    [data?.healthLogs],
-  )
   const history = useMemo(() => mergeHistory(data?.healthLogs ?? [], data?.checkIns ?? []), [data?.healthLogs, data?.checkIns])
   const recovery = useMemo(() => {
-    const weight = data?.healthLogs.find((l) => l.weightKg != null)?.weightKg
+    const weight = data ? latestHealthLogWithWeight(data.healthLogs)?.weightKg : undefined
     return recoveryAdvice(data?.checkIns ?? [], data?.healthLogs ?? [], weight)
   }, [data?.checkIns, data?.healthLogs])
 
@@ -68,7 +66,7 @@ export function SaludTab() {
   const calsOn = showCals || draft.calories != null
   const macrosOn = showMacros || draft.protein != null || draft.carbs != null || draft.fat != null
   const heightValue = heightDraft ?? data.profile.heightCm
-  const latestWeight = draft.weightKg ?? logs.find((l) => l.weightKg != null)?.weightKg
+  const latestWeight = draft.weightKg ?? latestHealthLogWithWeight(data.healthLogs)?.weightKg
   const bmi = formatBmi(latestWeight, data.profile.heightCm)
 
   const applyLog = (log: HealthLog) => {
@@ -400,6 +398,8 @@ export function SaludTab() {
           ))}
         </ul>
       )}
+
+      <DataBackupSection />
 
       <ConfirmDialog
         open={deleteTarget != null}

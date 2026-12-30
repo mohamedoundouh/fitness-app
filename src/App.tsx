@@ -1,6 +1,8 @@
 ﻿import { lazy, Suspense, useCallback, useState } from 'react'
 import { AppProvider } from './context/AppContext'
 import { useApp } from './context/useApp'
+import { format, parseISO } from 'date-fns'
+import { es } from 'date-fns/locale'
 import { Layout } from './components/Layout'
 import { BottomNav, type TabId } from './components/BottomNav'
 import { GymTab } from './components/gym/GymTab'
@@ -27,6 +29,7 @@ const titles: Record<TabId, string> = {
 function Shell() {
   const [tab, setTab] = useState<TabId>('gym')
   const [sessionOpen, setSessionOpen] = useState(false)
+  const [sessionDate, setSessionDate] = useState<string | null>(null)
   const { ready, loadError, retryLoad, flash, clearFlash } = useApp()
   useKeyboardInset()
 
@@ -43,8 +46,23 @@ function Shell() {
   return (
     <>
       <FlashMessage message={flash?.message ?? null} tone={flash?.tone} onDismiss={dismissFlash} />
-      <Layout title={titles[tab]} subtitle={subtitles[tab]} compact={tab === 'gym' && sessionOpen}>
-        {tab === 'gym' && <GymTab onSessionOpen={setSessionOpen} />}
+      <Layout
+        title={
+          tab === 'gym' && sessionOpen && sessionDate
+            ? format(parseISO(sessionDate), 'EEE d MMM', { locale: es })
+            : titles[tab]
+        }
+        subtitle={tab === 'gym' && sessionOpen ? undefined : subtitles[tab]}
+        compact={tab === 'gym' && sessionOpen}
+      >
+        {tab === 'gym' && (
+          <GymTab
+            onSessionOpen={(open, date) => {
+              setSessionOpen(open)
+              setSessionDate(open && date ? date : null)
+            }}
+          />
+        )}
         {tab === 'salud' && <SaludTab />}
         {tab === 'stats' && (
           <Suspense fallback={<LoadingScreen label="Cargando estadísticas…" />}>

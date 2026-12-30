@@ -43,6 +43,7 @@ export interface AppContextValue {
   patchCheckIn: (date: string, patch: Partial<Omit<DailyCheckIn, 'id' | 'date'>>) => void
   deleteCheckIn: (id: string) => void
   updateSessionRpe: (sessionId: string, rpe: number | undefined) => void
+  replaceAppData: (next: AppData) => void
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)
