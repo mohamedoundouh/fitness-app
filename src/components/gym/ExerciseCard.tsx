@@ -15,6 +15,7 @@ export function ExerciseCard({
   onAddSet,
   onUpdateSet,
   onDeleteSet,
+  onSetComplete,
 }: {
   sessionId: string
   sessionExercise: SessionExercise
@@ -23,6 +24,7 @@ export function ExerciseCard({
   onAddSet: () => void
   onUpdateSet: (setId: string, patch: { reps?: number; kg?: number }) => void
   onDeleteSet: (setId: string) => void
+  onSetComplete?: () => void
 }) {
   const { data } = useApp()
   const name = exercise?.name ?? 'Ejercicio eliminado'
@@ -64,6 +66,7 @@ export function ExerciseCard({
               set={set}
               onChange={(patch) => onUpdateSet(set.id, patch)}
               onDelete={() => onDeleteSet(set.id)}
+              onSetComplete={onSetComplete}
             />
           ))}
         </div>

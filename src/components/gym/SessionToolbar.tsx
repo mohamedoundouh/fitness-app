@@ -6,6 +6,7 @@ import { formatVolume } from '../../lib/numbers'
 import { cn } from '../../lib/cn'
 import type { GymSession } from '../../lib/types'
 import { Button, IconButton } from '../ui'
+import { RestTimerBar } from './RestTimerBar'
 
 export function SessionToolbar({
   session,
@@ -14,6 +15,8 @@ export function SessionToolbar({
   onAddExercise,
   onOpenCatalog,
   onDelete,
+  restEndsAtMs,
+  onSkipRest,
 }: {
   session: GymSession
   compactTitle?: boolean
@@ -21,6 +24,8 @@ export function SessionToolbar({
   onAddExercise: () => void
   onOpenCatalog: () => void
   onDelete?: () => void
+  restEndsAtMs?: number | null
+  onSkipRest?: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -98,6 +103,9 @@ export function SessionToolbar({
           {session.rpe != null ? ` · ${rpeLabel(session.rpe)}` : ''}
         </p>
       </div>
+      {restEndsAtMs != null && onSkipRest ? (
+        <RestTimerBar endsAtMs={restEndsAtMs} onSkip={onSkipRest} />
+      ) : null}
       <Button className="w-full" onClick={onAddExercise}>
         <Plus className="h-5 w-5" />
         Añadir ejercicio

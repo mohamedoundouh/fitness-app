@@ -1,7 +1,8 @@
-﻿import { useMemo, useState } from 'react'
+﻿import { useCallback, useMemo, useState } from 'react'
 import { useApp } from '../../context/useApp'
 import { sessionAdvice, type AdviceItem } from '../../lib/advice'
-import type { Exercise, GymSession } from '../../lib/types'
+import { vibrateOnSetComplete } from '../../lib/haptics'
+import type { Exercise, GymSession, WorkoutSet } from '../../lib/types'
 import { AdviceList } from '../advice/AdviceCard'
 import { Button, EmptyState } from '../ui'
 import { ConfirmDialog } from '../ConfirmDialog'
@@ -9,6 +10,8 @@ import { PickExerciseModal } from './PickExerciseModal'
 import { ExerciseCard } from './ExerciseCard'
 import { SessionFeel } from './SessionFeel'
 import { SessionToolbar } from './SessionToolbar'
+
+const DEFAULT_REST_SEC = 90
 
 interface Props {
   session: GymSession
@@ -27,14 +30,36 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
     addSet,
     updateSet,
     deleteSet,
+    restoreSet,
     deleteSession,
     updateSessionRpe,
     showFlash,
+    showFlashUndo,
   } = useApp()
   const [pickOpen, setPickOpen] = useState(Boolean(initialPickGroup))
   const [pickGroup, setPickGroup] = useState<string | undefined>(initialPickGroup)
   const [removeTarget, setRemoveTarget] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [restEndsAtMs, setRestEndsAtMs] = useState<number | null>(null)
+
+  const startRest = useCallback(() => {
+    setRestEndsAtMs(Date.now() + DEFAULT_REST_SEC * 1000)
+  }, [])
+
+  const onSetLogged = useCallback(() => {
+    vibrateOnSetComplete()
+    startRest()
+  }, [startRest])
+
+  const handleDeleteSet = useCallback(
+    (sessionExerciseId: string, setId: string, snapshot: { set: WorkoutSet; index: number }) => {
+      deleteSet(session.id, sessionExerciseId, setId)
+      showFlashUndo('Serie eliminada', () => {
+        restoreSet(session.id, sessionExerciseId, snapshot.set, snapshot.index)
+      })
+    },
+    [deleteSet, restoreSet, session.id, showFlashUndo],
+  )
 
   const checkIn = data?.checkIns?.find((c) => c.date === session.date)
   const advice = useMemo(
@@ -64,6 +89,8 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
         onAddExercise={() => openPicker()}
         onOpenCatalog={onOpenCatalog}
         onDelete={isEmpty ? undefined : () => setDeleteOpen(true)}
+        restEndsAtMs={restEndsAtMs}
+        onSkipRest={() => setRestEndsAtMs(null)}
       />
 
       {isEmpty ? (
@@ -90,9 +117,16 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
                 onAddSet={() => {
                   const last = se.sets[se.sets.length - 1]
                   addSet(session.id, se.id, last?.reps ?? 10, last?.kg ?? 0)
+                  onSetLogged()
                 }}
                 onUpdateSet={(setId, patch) => updateSet(session.id, se.id, setId, patch)}
-                onDeleteSet={(setId) => deleteSet(session.id, se.id, setId)}
+                onDeleteSet={(setId) => {
+                  const index = se.sets.findIndex((s) => s.id === setId)
+                  const removed = se.sets[index]
+                  if (index < 0 || !removed) return
+                  handleDeleteSet(se.id, setId, { set: removed, index })
+                }}
+                onSetComplete={onSetLogged}
               />
             )
           })}

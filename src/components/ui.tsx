@@ -14,9 +14,18 @@ import { useReducedMotion } from '../hooks/useReducedMotion'
 import { cn } from '../lib/cn'
 import { parseLocaleNumber, roundTo } from '../lib/numbers'
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
+export function Card({
+  children,
+  className,
+  id,
+}: {
+  children: ReactNode
+  className?: string
+  id?: string
+}) {
   return (
     <div
+      id={id}
       className={cn(
         'rounded-radius-lg border border-slate-700/50 bg-surface-elevated/95 p-4 shadow-lg',
         className,
@@ -129,6 +138,7 @@ export function NumericInput({
   disabled,
   className,
   'aria-label': ariaLabel,
+  onCommit,
 }: {
   id?: string
   value: number | undefined
@@ -141,6 +151,7 @@ export function NumericInput({
   disabled?: boolean
   className?: string
   'aria-label'?: string
+  onCommit?: () => void
 }) {
   const [draft, setDraft] = useState(value == null ? '' : String(value).replace('.', ','))
   const focused = useRef(false)
@@ -195,6 +206,7 @@ export function NumericInput({
       onBlur={() => {
         focused.current = false
         commit(draft)
+        onCommit?.()
       }}
     />
   )

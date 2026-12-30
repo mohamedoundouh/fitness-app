@@ -100,7 +100,7 @@ export function ExerciseCatalog({ onClose }: { onClose: () => void }) {
               />
             </div>
           ) : (
-            <Button variant="ghost" className="w-full text-sm text-slate-300" onClick={() => setShowCustomGroup(true)}>
+            <Button variant="secondary" className="w-full text-sm" onClick={() => setShowCustomGroup(true)}>
               + Otro grupo muscular
             </Button>
           )}

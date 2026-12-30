@@ -15,6 +15,8 @@ import type {
 export interface FlashState {
   message: string
   tone: FlashTone
+  undoLabel?: string
+  onUndo?: () => void
 }
 
 export interface AppContextValue {
@@ -24,6 +26,7 @@ export interface AppContextValue {
   retryLoad: () => void
   flash: FlashState | null
   showFlash: (message: string, tone?: FlashTone) => void
+  showFlashUndo: (message: string, onUndo: () => void) => void
   clearFlash: () => void
   updateProfile: (patch: Partial<HealthProfile>) => void
   addMuscleGroup: (name: string) => void
@@ -41,6 +44,12 @@ export interface AppContextValue {
     patch: Partial<Pick<WorkoutSet, 'reps' | 'kg'>>,
   ) => void
   deleteSet: (sessionId: string, sessionExerciseId: string, setId: string) => void
+  restoreSet: (
+    sessionId: string,
+    sessionExerciseId: string,
+    set: WorkoutSet,
+    index: number,
+  ) => void
   upsertHealthLog: (log: Omit<HealthLog, 'id'> & { id?: string }) => void
   deleteHealthLog: (id: string) => void
   patchCheckIn: (date: string, patch: Partial<Omit<DailyCheckIn, 'id' | 'date'>>) => void

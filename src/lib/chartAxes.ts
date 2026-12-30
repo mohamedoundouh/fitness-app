@@ -24,3 +24,10 @@ export const chartYAxisIntegerProps = {
   allowDecimals: false,
   width: 32,
 }
+
+/** Eje Y con decimales (p. ej. g/kg): más ancho para ticks tipo «1,29». */
+export const chartYAxisDecimalProps = {
+  ...chartYAxisProps,
+  width: 56,
+  tickFormatter: (value: number) => formatChartNumberTick(Number(value)),
+}

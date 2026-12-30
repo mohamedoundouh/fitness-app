@@ -61,7 +61,13 @@ function Shell() {
 
   return (
     <>
-      <FlashMessage message={flash?.message ?? null} tone={flash?.tone} onDismiss={dismissFlash} />
+      <FlashMessage
+        message={flash?.message ?? null}
+        tone={flash?.tone}
+        undoLabel={flash?.undoLabel}
+        onUndo={flash?.onUndo}
+        onDismiss={dismissFlash}
+      />
       <Layout
         title={
           tab === 'gym' && sessionOpen && sessionDate
