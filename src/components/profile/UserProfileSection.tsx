@@ -9,6 +9,7 @@ import {
 } from '../../lib/routineEngine'
 import type { AvoidPattern, ExperienceLevel, TrainingGoal, UserProfile } from '../../lib/types'
 import type { UiMode } from '../../lib/uiMode'
+import { themePreferenceForUi, type ThemePreference } from '../../lib/theme'
 import { Button, FilterChip, Input, Label } from '../ui'
 
 const GOALS: TrainingGoal[] = ['hipertrofia', 'fuerza', 'perdida_grasa', 'salud']
@@ -156,6 +157,34 @@ export function UserProfileSection() {
             </div>
             <p className="mt-1 text-xs text-slate-500">
               Simple oculta RPE avanzado, suplementos y medidas Navy. Solo se guarda al cambiar aquí.
+            </p>
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Tema</p>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'light' as ThemePreference, label: 'Claro' },
+                  { id: 'dark' as ThemePreference, label: 'Oscuro' },
+                  { id: 'system' as ThemePreference, label: 'Sistema' },
+                ] as const
+              ).map((opt) => (
+                <FilterChip
+                  key={opt.id}
+                  active={themePreferenceForUi(profile) === opt.id}
+                  onClick={() => {
+                    updateUserProfile({ themePreference: opt.id })
+                    const label =
+                      opt.id === 'light' ? 'Tema claro' : opt.id === 'dark' ? 'Tema oscuro' : 'Tema del sistema'
+                    showFlash(label)
+                  }}
+                >
+                  {opt.label}
+                </FilterChip>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Sistema sigue el modo del dispositivo. Sin cambiar aquí, se mantiene el aspecto oscuro.
             </p>
           </div>
           <div>

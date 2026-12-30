@@ -141,6 +141,8 @@ export interface UserProfile {
   pinHash?: string
   /** Interfaz simplificada vs bloques avanzados (RPE slider, Navy, suplementos…). */
   uiMode?: 'simple' | 'expert'
+  /** Tema claro / oscuro / seguir el sistema. Solo se persiste al elegirlo. */
+  themePreference?: 'light' | 'dark' | 'system'
   createdAt: string
 }
 

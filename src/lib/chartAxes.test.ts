@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { rechartsThemeTokens } from './chartTheme'
 import { chartYAxisDecimalProps, formatChartNumberTick } from './chartAxes'
+
+const darkTokens = rechartsThemeTokens('dark')
 
 describe('formatChartNumberTick', () => {
   it('formats decimals with es-ES locale', () => {
@@ -13,11 +16,11 @@ describe('formatChartNumberTick', () => {
 
 describe('chartYAxisDecimalProps', () => {
   it('uses wider axis for decimal ticks', () => {
-    expect(chartYAxisDecimalProps.width).toBeGreaterThan(48)
+    expect(chartYAxisDecimalProps(darkTokens).width).toBeGreaterThan(48)
   })
 
   it('tickFormatter matches formatChartNumberTick', () => {
-    const out = chartYAxisDecimalProps.tickFormatter?.(2.5)
+    const out = chartYAxisDecimalProps(darkTokens).tickFormatter?.(2.5)
     expect(out).toBe(formatChartNumberTick(2.5))
   })
 })

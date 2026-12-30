@@ -18,6 +18,7 @@ import { TabPanel } from './components/motion/MotionPrimitives'
 import { ErrorState, LoadingScreen } from './components/ui'
 import { useKeyboardInset } from './hooks/useKeyboardInset'
 import { isPinConfigured } from './lib/profilePin'
+import { ThemeSync } from './components/ThemeSync'
 
 const StatsTab = lazy(() => import('./components/stats/StatsTab').then((m) => ({ default: m.StatsTab })))
 
@@ -143,11 +144,21 @@ function Shell() {
   )
 }
 
+function ThemedApp() {
+  const { data } = useApp()
+  return (
+    <>
+      <ThemeSync userProfile={data?.userProfile} />
+      <Shell />
+    </>
+  )
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <AppProvider>
-        <Shell />
+        <ThemedApp />
       </AppProvider>
     </ErrorBoundary>
   )

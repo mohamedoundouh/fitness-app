@@ -487,6 +487,11 @@ function safeUserProfile(raw: unknown): UserProfile | undefined {
     const m = rawRecord.uiMode
     if (m === 'simple' || m === 'expert') uiMode = m
   }
+  let themePreference: UserProfile['themePreference']
+  if ('themePreference' in rawRecord) {
+    const t = rawRecord.themePreference
+    if (t === 'light' || t === 'dark' || t === 'system') themePreference = t
+  }
   return {
     displayName: displayName.slice(0, 80),
     goal,
@@ -512,6 +517,7 @@ function safeUserProfile(raw: unknown): UserProfile | undefined {
     pinSalt: typeof u.pinSalt === 'string' ? u.pinSalt : undefined,
     pinHash: typeof u.pinHash === 'string' ? u.pinHash : undefined,
     ...(uiMode !== undefined ? { uiMode } : {}),
+    ...(themePreference !== undefined ? { themePreference } : {}),
     createdAt: typeof u.createdAt === 'string' ? u.createdAt : new Date().toISOString(),
   }
 }
