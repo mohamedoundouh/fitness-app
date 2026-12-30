@@ -79,7 +79,7 @@ export function SaludTab() {
   const recovery = useMemo(() => {
     const weight = data ? latestHealthLogWithWeight(data.healthLogs)?.weightKg : undefined
     return recoveryAdvice(data?.checkIns ?? [], data?.healthLogs ?? [], weight, data?.userProfile)
-  }, [data?.checkIns, data?.healthLogs, data?.userProfile])
+  }, [data])
 
   const expertUi = isExpertUi(data?.userProfile)
 
@@ -285,7 +285,7 @@ export function SaludTab() {
     <div className="space-y-4 pb-4">
       <UserProfileSection />
       {saludKpis.length > 0 ? <KpiStrip items={saludKpis} /> : null}
-      <DailyCheckInCard date={checkInDate} onDateChange={setCheckInDate} />
+      <DailyCheckInCard key={checkInDate} date={checkInDate} onDateChange={setCheckInDate} />
       <BreathingExercise
         onCompleteMinutes={(minutes) => {
           const existing = data.checkIns?.find((c) => c.date === checkInDate)

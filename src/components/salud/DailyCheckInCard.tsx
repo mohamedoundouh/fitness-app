@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+﻿import { useState } from 'react'
 import { useApp } from '../../context/useApp'
 import {
   ACTIVITY_OPTIONS,
@@ -31,7 +31,8 @@ export function DailyCheckInCard({
 }) {
   const { data, patchCheckIn, updateUserProfile } = useApp()
   const checkIn = data?.checkIns?.find((c) => c.date === date)
-  const [showDate, setShowDate] = useState(date !== todayIso())
+  const [showDateManual, setShowDateManual] = useState(false)
+  const showDate = date !== todayIso() || showDateManual
   const [showSleep, setShowSleep] = useState(false)
   const [showWater, setShowWater] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
@@ -47,10 +48,6 @@ export function DailyCheckInCard({
   const [showThigh, setShowThigh] = useState(false)
   const [showRecovery, setShowRecovery] = useState(false)
   const [showHabits, setShowHabits] = useState(false)
-
-  useEffect(() => {
-    setShowDate(date !== todayIso())
-  }, [date])
 
   if (!data) return null
 
@@ -192,7 +189,7 @@ export function DailyCheckInCard({
               if (!next) patch({ habits: undefined })
             }}
           />
-          <OptionalChip label="Otra fecha" active={showDate} onClick={() => setShowDate((v) => !v)} />
+          <OptionalChip label="Otra fecha" active={showDate} onClick={() => setShowDateManual((v) => !v)} />
         </div>
       </div>
 

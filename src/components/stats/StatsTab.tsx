@@ -25,6 +25,8 @@ import {
   chartYAxisIntegerProps,
   formatChartNumberTick,
 } from '../../lib/chartAxes'
+import { rechartsThemeTokens } from '../../lib/chartTheme'
+import { useResolvedColorTheme } from '../../hooks/useResolvedColorTheme'
 import {
   formatWaterLabel,
   kpiHintWithDate,
@@ -40,7 +42,6 @@ import {
   axisTickInterval,
   bodyFatSeries,
   calorieSeries,
-  chartTooltipStyle,
   formatTooltipDate,
   macroSeries,
   missingMacroLabels,
@@ -84,7 +85,7 @@ export function StatsTab() {
   const wellness = useMemo(() => wellnessSeries(data?.checkIns ?? [], range), [data?.checkIns, range])
   const canonicalWeight = useMemo(
     () => (data?.healthLogs ? latestHealthLogWithWeight(data.healthLogs)?.weightKg : undefined),
-    [data?.healthLogs],
+    [data],
   )
   const proteinKg = useMemo(
     () => proteinPerKgSeries(data?.healthLogs ?? [], canonicalWeight, range),
@@ -107,6 +108,16 @@ export function StatsTab() {
       ),
     [data?.sessions, data?.exercises, data?.checkIns, data?.healthLogs, canonicalWeight, data?.userProfile, data?.routinePrefs],
   )
+
+  const resolvedChartTheme = useResolvedColorTheme(data?.userProfile?.themePreference)
+  const chartTokens = useMemo(() => rechartsThemeTokens(resolvedChartTheme), [resolvedChartTheme])
+  const xAxisProps = useMemo(() => chartXAxisProps(chartTokens), [chartTokens])
+  const yAxisDecimalProps = useMemo(() => chartYAxisDecimalProps(chartTokens), [chartTokens])
+  const yAxisIntegerProps = useMemo(() => chartYAxisIntegerProps(chartTokens), [chartTokens])
+  const tooltipStyle = chartTokens.tooltipContentStyle
+  const tooltipLabelStyle = { color: chartTokens.tooltipLabelColor }
+  const gridStroke = chartTokens.gridStroke
+  const axisTick = chartTokens.axisFill
 
   if (!data) return null
 
@@ -295,12 +306,12 @@ export function StatsTab() {
         >
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={weight} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis domain={['auto', 'auto']} {...chartYAxisDecimalProps} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis domain={['auto', 'auto']} {...yAxisDecimalProps} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
-                labelStyle={{ color: '#e2e8f0' }}
+                contentStyle={tooltipStyle}
+                labelStyle={tooltipLabelStyle}
                 formatter={(value) => [`${formatChartNumberTick(Number(value))} kg`, 'Peso']}
                 labelFormatter={(_, payload) => {
                   const iso = payload?.[0]?.payload?.iso as string | undefined
@@ -321,11 +332,11 @@ export function StatsTab() {
         >
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={frequency} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="week" tick={{ fill: '#94a3b8', fontSize: 10 }} interval={tickInterval} />
-              <YAxis allowDecimals={false} tick={{ fill: '#94a3b8', fontSize: 11 }} width={28} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="week" tick={{ fill: axisTick, fontSize: 10 }} interval={tickInterval} />
+              <YAxis allowDecimals={false} tick={{ fill: axisTick, fontSize: 11 }} width={28} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 formatter={(value) => [String(value), 'Días']}
                 labelFormatter={(label) => `Semana del ${label}`}
               />
@@ -343,11 +354,11 @@ export function StatsTab() {
         >
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={volume} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="week" tick={{ fill: '#94a3b8', fontSize: 10 }} interval={tickInterval} />
-              <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={42} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="week" tick={{ fill: axisTick, fontSize: 10 }} interval={tickInterval} />
+              <YAxis tick={{ fill: axisTick, fontSize: 11 }} width={42} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 formatter={(value) => [`${value} kg`, 'Volumen']}
                 labelFormatter={(label) => `Semana del ${label}`}
               />
@@ -361,11 +372,11 @@ export function StatsTab() {
         <ChartCard title="Grasa corporal" presence={chartPresenceFromCount(bodyFat.length)} emptyText="">
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={bodyFat} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis domain={['auto', 'auto']} tick={{ fill: axisTick, fontSize: 11 }} width={36} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 formatter={(value) => [`${value} %`, 'Grasa']}
                 labelFormatter={(_, payload) => {
                   const iso = payload?.[0]?.payload?.iso as string | undefined
@@ -382,11 +393,11 @@ export function StatsTab() {
         <ChartCard title="Calorías" presence={chartPresenceFromCount(calories.length)} emptyText="">
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={calories} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={42} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis tick={{ fill: axisTick, fontSize: 11 }} width={42} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 formatter={(value) => [`${value} kcal`, 'Calorías']}
                 labelFormatter={(_, payload) => {
                   const iso = payload?.[0]?.payload?.iso as string | undefined
@@ -412,11 +423,11 @@ export function StatsTab() {
         >
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={macros} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis tick={{ fill: axisTick, fontSize: 11 }} width={36} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 labelFormatter={(_, payload) => {
                   const iso = payload?.[0]?.payload?.iso as string | undefined
                   return iso ? formatTooltipDate(iso) : ''
@@ -439,11 +450,11 @@ export function StatsTab() {
         >
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={sleep} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis domain={['auto', 'auto']} tick={{ fill: axisTick, fontSize: 11 }} width={36} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 formatter={(value) => [`${value} h`, 'Sueño']}
                 labelFormatter={(_, payload) => {
                   const iso = payload?.[0]?.payload?.iso as string | undefined
@@ -469,11 +480,11 @@ export function StatsTab() {
         >
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={wellness} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis domain={[1, 5]} tick={{ fill: '#94a3b8', fontSize: 11 }} width={28} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis domain={[1, 5]} tick={{ fill: axisTick, fontSize: 11 }} width={28} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 labelFormatter={(_, payload) => {
                   const iso = payload?.[0]?.payload?.iso as string | undefined
                   return iso ? formatTooltipDate(iso) : ''
@@ -492,11 +503,11 @@ export function StatsTab() {
         <ChartCard title="Agua" presence={chartPresenceFromCount(water.length)} emptyText="">
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={water} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis {...chartYAxisIntegerProps} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis {...yAxisIntegerProps} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 formatter={(_, __, item) => {
                   const payload = item?.payload as { glasses?: number; iso?: string } | undefined
                   const glasses = payload?.glasses
@@ -513,10 +524,10 @@ export function StatsTab() {
         <ChartCard title="Pasos" presence={chartPresenceFromCount(steps.length)} emptyText="">
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={steps} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={48} />
-              <Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [value, 'Pasos']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis tick={{ fill: axisTick, fontSize: 11 }} width={48} />
+              <Tooltip contentStyle={tooltipStyle} formatter={(value) => [value, 'Pasos']} />
               <Line type="monotone" dataKey="steps" stroke="#34d399" strokeWidth={2} dot={{ r: 3 }} name="Pasos" />
             </LineChart>
           </ResponsiveContainer>
@@ -527,10 +538,10 @@ export function StatsTab() {
         <ChartCard title="Cintura" presence={chartPresenceFromCount(waist.length)} emptyText="">
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={waist} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
-              <Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [`${value} cm`, 'Cintura']} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis domain={['auto', 'auto']} tick={{ fill: axisTick, fontSize: 11 }} width={36} />
+              <Tooltip contentStyle={tooltipStyle} formatter={(value) => [`${value} cm`, 'Cintura']} />
               <Line type="monotone" dataKey="waist" stroke="#a78bfa" strokeWidth={2} dot={{ r: 3 }} name="Cintura" />
             </LineChart>
           </ResponsiveContainer>
@@ -541,11 +552,11 @@ export function StatsTab() {
         <ChartCard title="Proteína (g/kg)" presence={chartPresenceFromCount(proteinKg.length)} emptyText="">
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={proteinKg} {...chartProps}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis domain={['auto', 'auto']} {...chartYAxisDecimalProps} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+              <XAxis dataKey="date" {...xAxisProps} />
+              <YAxis domain={['auto', 'auto']} {...yAxisDecimalProps} />
               <Tooltip
-                contentStyle={chartTooltipStyle}
+                contentStyle={tooltipStyle}
                 formatter={(value) => [`${formatChartNumberTick(Number(value))} g/kg`, 'Proteína']}
               />
               <Line type="monotone" dataKey="gKg" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} name="g/kg" />

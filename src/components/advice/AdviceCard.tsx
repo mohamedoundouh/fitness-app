@@ -21,7 +21,10 @@ export function AdviceList({
   onAction?: (item: AdviceItem) => void
 }) {
   const [silenceNonce, setSilenceNonce] = useState(0)
-  const visible = useMemo(() => filterSilencedAdvice(items), [items, silenceNonce])
+  const visible = useMemo(() => {
+    void silenceNonce
+    return filterSilencedAdvice(items)
+  }, [items, silenceNonce])
   const reduced = useReducedMotion()
   if (visible.length === 0) return null
   const hasWeek = visible.some((i) => i.kind === 'week')
