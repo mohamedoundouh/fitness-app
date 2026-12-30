@@ -26,6 +26,7 @@ import {
 import {
   formatWaterLabel,
   kpiHintWithDate,
+  kpiWeightHint,
   latestCheckInWith,
   latestHealthLogWithWeight,
   latestWeightPair,
@@ -118,6 +119,9 @@ export function StatsTab() {
   const sessionsInRange = frequency.reduce((n, f) => n + f.count, 0)
   const volumeInRange = volume.reduce((n, v) => n + v.volume, 0)
   const bmi = formatBmi(lastWeightEntry?.weightKg, data.profile.heightCm)
+  const weightOutsideRange =
+    lastWeightEntry?.date != null && weight.length > 0 && !weight.some((w) => w.iso === lastWeightEntry.date)
+  const weightKpiRangeNote = weightOutsideRange ? `fuera de ${range} sem` : undefined
   const freqEmpty = !hasGym || frequency.every((f) => f.count === 0)
   const volEmpty = !hasGym || volume.every((v) => v.volume === 0)
   const missingMacros = missingMacroLabels(macros)
@@ -194,15 +198,13 @@ export function StatsTab() {
                 {
                   label: 'Peso',
                   value: formatKg(lastWeightEntry.weightKg),
-                  hint:
-                    kpiHintWithDate(
-                      delta == null
-                        ? bmi
-                          ? `IMC ${bmi}`
-                          : 'en Salud'
-                        : `${delta > 0 ? '+' : ''}${delta.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`,
-                      lastWeightEntry.date,
-                    ),
+                  hint: kpiWeightHint({
+                    date: lastWeightEntry.date,
+                    deltaKg: delta,
+                    bmi: delta == null ? (bmi ?? undefined) : undefined,
+                    fallbackWhenToday: 'en Salud',
+                    outsideRangeNote: weightKpiRangeNote,
+                  }),
                 },
               ]
             : []),
@@ -264,11 +266,11 @@ export function StatsTab() {
             <LineChart data={weight} {...chartProps}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
               <XAxis dataKey="date" {...chartXAxisProps} />
-              <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={42} />
+              <YAxis domain={['auto', 'auto']} {...chartYAxisDecimalProps} />
               <Tooltip
                 contentStyle={chartTooltipStyle}
                 labelStyle={{ color: '#e2e8f0' }}
-                formatter={(value) => [`${value} kg`, 'Peso']}
+                formatter={(value) => [`${formatChartNumberTick(Number(value))} kg`, 'Peso']}
                 labelFormatter={(_, payload) => {
                   const iso = payload?.[0]?.payload?.iso as string | undefined
                   return iso ? formatTooltipDate(iso) : ''

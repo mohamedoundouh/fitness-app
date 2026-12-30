@@ -5,6 +5,7 @@ import { recoveryAdvice } from '../../lib/advice'
 import { checkInSummary, moodHint, formatWaterShort } from '../../lib/checkin'
 import {
   kpiHintWithDate,
+  kpiWeightHint,
   latestCheckInWith,
   latestHealthLogWith,
   latestHealthLogWithWeight,
@@ -83,12 +84,11 @@ export function SaludTab() {
         ? {
             label: 'Peso',
             value: formatKg(lastWeight.weightKg),
-            hint: kpiHintWithDate(
-              delta == null
-                ? 'último'
-                : `${delta > 0 ? '+' : ''}${delta.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`,
-              lastWeight.date,
-            ),
+            hint: kpiWeightHint({
+              date: lastWeight.date,
+              deltaKg: delta,
+              fallbackWhenToday: 'último',
+            }),
           }
         : null,
       lastMood?.mood != null

@@ -60,6 +60,52 @@ export function kpiHintWithDate(fallbackHint: string, iso: string | undefined, t
   return kpiDataDateHint(iso, today) ?? fallbackHint
 }
 
+function formatWeightDeltaKg(deltaKg: number): string {
+  return `${deltaKg > 0 ? '+' : ''}${deltaKg.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`
+}
+
+export type KpiWeightHintOptions = {
+  date: string
+  today?: string
+  deltaKg?: number
+  /** Valor ya formateado (p. ej. `formatBmi`). */
+  bmi?: string
+  /** Si el dato es de hoy y no hay Δ ni IMC (p. ej. «en Salud» o «último»). */
+  fallbackWhenToday?: string
+  /** Aclaración cuando el último peso no cae en el rango del gráfico (Stats). */
+  outsideRangeNote?: string
+}
+
+/** Hint del KPI de peso: fecha corta + Δ o IMC cuando el dato no es de hoy. */
+export function kpiWeightHint(options: KpiWeightHintOptions): string {
+  const today = options.today ?? todayIso()
+  const isToday = options.date === today
+  const fallback = options.fallbackWhenToday ?? 'en Salud'
+
+  const metricCore =
+    options.deltaKg != null
+      ? formatWeightDeltaKg(options.deltaKg)
+      : options.bmi
+        ? `IMC ${options.bmi}`
+        : fallback
+
+  if (isToday) {
+    return options.outsideRangeNote ? `${metricCore} · ${options.outsideRangeNote}` : metricCore
+  }
+
+  const dateHint = kpiDataDateHint(options.date, today)
+  if (!dateHint) return metricCore
+
+  const withMetric =
+    options.deltaKg != null
+      ? `${dateHint} · ${formatWeightDeltaKg(options.deltaKg)}`
+      : options.bmi
+        ? `${dateHint} · IMC ${options.bmi}`
+        : dateHint
+
+  return options.outsideRangeNote ? `${withMetric} · ${options.outsideRangeNote}` : withMetric
+}
+
 export function formatChartMonthDay(iso: string): string {
   return format(parseISO(iso), 'd MMM', { locale: es })
 }
