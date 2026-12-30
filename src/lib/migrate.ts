@@ -480,6 +480,12 @@ function safeUserProfile(raw: unknown): UserProfile | undefined {
   const goal = GOALS.has(u.goal as TrainingGoal) ? (u.goal as TrainingGoal) : 'hipertrofia'
   if (!displayName) return undefined
   const days = bounded(numOpt(u.daysPerWeek), 2, 6)
+  const rawRecord = raw as Record<string, unknown>
+  let uiMode: UserProfile['uiMode']
+  if ('uiMode' in rawRecord) {
+    const m = rawRecord.uiMode
+    if (m === 'simple' || m === 'expert') uiMode = m
+  }
   return {
     displayName: displayName.slice(0, 80),
     goal,
@@ -504,6 +510,7 @@ function safeUserProfile(raw: unknown): UserProfile | undefined {
     onboardingComplete: u.onboardingComplete === true,
     pinSalt: typeof u.pinSalt === 'string' ? u.pinSalt : undefined,
     pinHash: typeof u.pinHash === 'string' ? u.pinHash : undefined,
+    ...(uiMode !== undefined ? { uiMode } : {}),
     createdAt: typeof u.createdAt === 'string' ? u.createdAt : new Date().toISOString(),
   }
 }

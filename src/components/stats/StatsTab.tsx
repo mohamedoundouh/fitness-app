@@ -58,6 +58,8 @@ import {
 import { AdviceList, WhatMattersNote } from '../advice/AdviceCard'
 import { EmptyState, SectionTitle } from '../ui'
 import { KpiStrip } from '../data-entry'
+import { FieldHelp } from '../help/FieldHelp'
+import { isExpertUi } from '../../lib/uiMode'
 import { ChartCard } from './ChartCard'
 import { StatsRangeChips } from './StatsRangeChips'
 
@@ -112,6 +114,7 @@ export function StatsTab() {
     .filter((s) => s.exercises.length > 0)
     .sort((a, b) => b.date.localeCompare(a.date))
   const hasGym = gymSessions.length > 0
+  const expertUi = isExpertUi(data.userProfile)
   const weightPair = latestWeightPair(data.healthLogs)
   const lastWeightEntry = weightPair?.current
   const delta =
@@ -185,7 +188,7 @@ export function StatsTab() {
           hint: kpiHintWithDate('último', lastProt.iso),
         }
       : null,
-    navy.percent != null
+    expertUi && navy.percent != null
       ? {
           label: 'Grasa Navy',
           value: `${navy.percent}%`,
@@ -252,6 +255,12 @@ export function StatsTab() {
       />
 
       {checkInKpis.length > 0 ? <KpiStrip items={checkInKpis} /> : null}
+      {expertUi && navy.percent != null ? (
+        <p className="flex items-center justify-center gap-1 text-xs text-slate-500">
+          Grasa Navy estimada
+          <FieldHelp term="navyBf" label="Ayuda sobre grasa Navy" />
+        </p>
+      ) : null}
 
       {muscleWeek.length > 0 ? (
         <div className="rounded-radius-lg border border-slate-700/50 bg-surface-elevated/95 p-4">

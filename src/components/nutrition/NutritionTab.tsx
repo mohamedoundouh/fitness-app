@@ -16,6 +16,8 @@ import { checkInForDate, healthLogForDate, latestHealthLogWithWeight } from '../
 import { ageFromBirthYear, estimateMetabolism } from '../../lib/metabolism'
 import { aggregateDayNutrition, macroProgress } from '../../lib/nutrition'
 import { todayIso } from '../../lib/stats'
+import { isExpertUi } from '../../lib/uiMode'
+import { FieldHelp } from '../help/FieldHelp'
 import type { MetabolicSex, SupplementKind, SupplementSchedule } from '../../lib/types'
 import { ProgressBar } from '../home/ProgressRing'
 import { NutritionBowlIcon, WaterDropIcon } from '../illustrations/HomeIllustrations'
@@ -116,6 +118,8 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
 
   if (!data || !snapshot) return null
 
+  const expertUi = isExpertUi(data.userProfile)
+
   const addMeal = () => {
     const name = mealName.trim()
     if (!name) {
@@ -213,8 +217,8 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
             Metabolismo estimado
           </h3>
           <div className="grid grid-cols-2 gap-2 text-sm">
-            <StatPill label="TMB" value={`${snapshot.metabolism.bmr} kcal`} />
-            <StatPill label="TDEE" value={`${snapshot.metabolism.tdee} kcal`} />
+            <StatPill label="TMB" value={`${snapshot.metabolism.bmr} kcal`} helpTerm="tmb" />
+            <StatPill label="TDEE" value={`${snapshot.metabolism.tdee} kcal`} helpTerm="tdee" />
           </div>
           {targets ? (
             <p className="text-xs text-slate-500">
@@ -367,6 +371,7 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
         )}
       </Card>
 
+      {expertUi ? (
       <Card className="space-y-3 p-4">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-200">
           <Pill className="h-4 w-4 text-violet-400" aria-hidden />
@@ -446,6 +451,7 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
           <p className="text-xs text-slate-500">Aún no tienes suplementos guardados.</p>
         )}
       </Card>
+      ) : null}
 
       {snapshot.checkIn && hasCheckInValues(snapshot.checkIn) ? (
         <p className="text-center text-[11px] text-slate-500">
@@ -505,10 +511,21 @@ function MetabolicProfileCard({
   )
 }
 
-function StatPill({ label, value }: { label: string; value: string }) {
+function StatPill({
+  label,
+  value,
+  helpTerm,
+}: {
+  label: string
+  value: string
+  helpTerm?: 'tmb' | 'tdee'
+}) {
   return (
     <div className="rounded-radius-md border border-slate-800 bg-slate-900/50 px-3 py-2">
-      <p className="text-xs text-slate-500">{label}</p>
+      <p className="flex items-center gap-0.5 text-xs text-slate-500">
+        {label}
+        {helpTerm ? <FieldHelp term={helpTerm} className="-mr-1" /> : null}
+      </p>
       <p className="text-sm font-semibold text-slate-100">{value}</p>
     </div>
   )

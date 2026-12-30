@@ -5,6 +5,10 @@ import { cn } from '../lib/cn'
 
 export type TabId = 'home' | 'gym' | 'nutrition' | 'salud' | 'stats'
 
+export type TabNavigateOptions = { scrollToId?: string }
+
+export type TabNavigate = (tab: TabId, options?: TabNavigateOptions) => void
+
 const tabs: { id: TabId; label: string; icon: typeof Dumbbell }[] = [
   { id: 'home', label: 'Hoy', icon: Sun },
   { id: 'gym', label: 'Entreno', icon: Dumbbell },

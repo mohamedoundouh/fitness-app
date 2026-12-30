@@ -1,6 +1,6 @@
 ﻿# Check-in diario y consejos
 
-App local (IndexedDB `fitness-mo`, **DB_VERSION 3**). Migración aditiva: se añaden `checkIns: []` y `rpe` opcional en sesiones; no se borra peso, macros ni entrenos.
+App local (IndexedDB `fitness-mo`, **DB_VERSION 4**). Migración aditiva: `checkIns`, `rpe` en sesiones, suplementos y campos de recuperación; no se borra peso, macros ni entrenos. **Lote A:** glosario contextual (`FieldHelp`), atajo a copia desde Hoy, y `userProfile.uiMode` (`simple` | `expert`, por defecto simple si no está guardado).
 
 ## Qué se pide, dónde y cómo se guarda
 
@@ -50,7 +50,8 @@ Botones accionables abren el picker de ejercicios filtrado por el grupo sugerido
 
 En **Salud** (al final) y **Estadísticas** (pie de página):
 
-1. **Exportar JSON** — descarga `fitness-backup-AAAA-MM-DD.json` con `schemaVersion: 3` y todos los datos (`sessions`, `healthLogs`, `checkIns`, catálogo, perfil).
-2. **Importar JSON** — selector de archivo, validación de esquema (v2 o v3), vista previa de recuentos y **ConfirmDialog** antes de sobrescribir IndexedDB.
+1. **Exportar JSON** — descarga `fitness-backup-AAAA-MM-DD.json` con `schemaVersion: 4`, `checksum` y todos los datos (`sessions`, `healthLogs`, `checkIns`, catálogo, perfil).
+2. **Importar JSON** — selector de archivo, validación de esquema (v2–v4), vista previa de recuentos y **ConfirmDialog** antes de sobrescribir IndexedDB.
+3. **Hoy** — acceso rápido «Copia de seguridad» abre Salud y hace scroll a `#data-backup-section` (misma sección que en Progreso).
 
 La agua se guarda siempre en mililitros (`waterMl`); en pantalla se muestra como `X vasos (Y L)` (vaso = 250 ml).

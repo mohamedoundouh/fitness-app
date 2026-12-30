@@ -8,6 +8,7 @@ import {
   Dumbbell,
   HeartPulse,
   LineChart,
+  HardDrive,
   Sparkles,
 } from 'lucide-react'
 import { AdviceCard } from '../advice/AdviceCard'
@@ -30,7 +31,7 @@ import { formatWaterShort, glassesToMl, hasCheckInValues, mlToGlasses } from '..
 import { healthLogForDate, checkInForDate, latestHealthLogWithWeight } from '../../lib/metrics'
 import { formatVolume } from '../../lib/numbers'
 import { todayIso, volumeForSession } from '../../lib/stats'
-import type { TabId } from '../BottomNav'
+import type { TabNavigate } from '../BottomNav'
 import { DumbbellAccent, MorningSunIcon } from '../illustrations/HomeIllustrations'
 import { Card, ModuleHeader, QuickLinkCard } from '../ui'
 import { ProgressBar, ProgressRing } from './ProgressRing'
@@ -72,7 +73,7 @@ function pickHeroInsight(items: AdviceItem[], missingCheckIn: boolean): AdviceIt
   return [...visible].sort((a, b) => b.priority - a.priority)[0]!
 }
 
-export function HomeTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
+export function HomeTab({ onNavigate }: { onNavigate: TabNavigate }) {
   const { data } = useApp()
   const today = todayIso()
 
@@ -289,6 +290,12 @@ export function HomeTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
             title="Progreso"
             hint="Gráficos y KPIs"
             onClick={() => onNavigate('stats')}
+          />
+          <QuickLinkCard
+            icon={<HardDrive className="h-5 w-5" />}
+            title="Copia de seguridad"
+            hint="Exportar JSON"
+            onClick={() => onNavigate('salud', { scrollToId: 'data-backup-section' })}
           />
         </div>
       </StaggerItem>

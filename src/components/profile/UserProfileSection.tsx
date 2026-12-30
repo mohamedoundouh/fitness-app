@@ -7,7 +7,8 @@ import {
   GOAL_LABEL,
   defaultRoutinePrefs,
 } from '../../lib/routineEngine'
-import type { AvoidPattern, ExperienceLevel, TrainingGoal } from '../../lib/types'
+import type { AvoidPattern, ExperienceLevel, TrainingGoal, UserProfile } from '../../lib/types'
+import type { UiMode } from '../../lib/uiMode'
 import { Button, FilterChip, Input, Label } from '../ui'
 
 const GOALS: TrainingGoal[] = ['hipertrofia', 'fuerza', 'perdida_grasa', 'salud']
@@ -129,6 +130,33 @@ export function UserProfileSection() {
                 Guardar
               </Button>
             </div>
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Interfaz</p>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'simple' as UiMode, label: 'Simple (recomendado)' },
+                  { id: 'expert' as UiMode, label: 'Experto' },
+                ] as const
+              ).map((opt) => (
+                <FilterChip
+                  key={opt.id}
+                  active={(profile.uiMode ?? 'simple') === opt.id}
+                  onClick={() => {
+                    const next: Pick<UserProfile, 'uiMode'> =
+                      opt.id === 'simple' ? { uiMode: 'simple' } : { uiMode: 'expert' }
+                    updateUserProfile(next)
+                    showFlash(opt.id === 'expert' ? 'Modo experto activado' : 'Modo simple activado')
+                  }}
+                >
+                  {opt.label}
+                </FilterChip>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Simple oculta RPE avanzado, suplementos y medidas Navy. Solo se guarda al cambiar aquí.
+            </p>
           </div>
           <div>
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Objetivo</p>

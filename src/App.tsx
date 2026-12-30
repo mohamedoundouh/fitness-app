@@ -5,7 +5,7 @@ import { useApp } from './context/useApp'
 import { format, parseISO } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Layout } from './components/Layout'
-import { BottomNav, type TabId } from './components/BottomNav'
+import { BottomNav, type TabId, type TabNavigate } from './components/BottomNav'
 import { GymTab } from './components/gym/GymTab'
 import { HomeTab } from './components/home/HomeTab'
 import { NutritionTab } from './components/nutrition/NutritionTab'
@@ -49,9 +49,20 @@ function Shell() {
 
   const dismissFlash = useCallback(() => clearFlash(), [clearFlash])
 
-  const goTab = useCallback((next: TabId) => {
+  const goTab = useCallback<TabNavigate>((next, options) => {
     setTab(next)
     if (next !== 'gym') setSessionOpen(false)
+    const scrollToId = options?.scrollToId
+    if (scrollToId) {
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
+          const el = document.getElementById(scrollToId)
+          if (!el) return
+          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+        }, 80)
+      })
+    }
   }, [])
 
   if (!ready) {

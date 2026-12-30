@@ -18,7 +18,9 @@ import {
   latestWeightPair,
 } from '../../lib/metrics'
 import { formatDisplayDate, todayIso } from '../../lib/stats'
+import { isExpertUi } from '../../lib/uiMode'
 import { formatBmi, formatKg } from '../../lib/numbers'
+import { FieldHelp } from '../help/FieldHelp'
 import type { DailyCheckIn, HealthLog } from '../../lib/types'
 import { Button, Card, EmptyState, IconButton, Input, NumericInput } from '../ui'
 import { CompactMetric, HeroMetric, KpiStrip, OptionalChip, QuestionCard } from '../data-entry'
@@ -78,6 +80,8 @@ export function SaludTab() {
     const weight = data ? latestHealthLogWithWeight(data.healthLogs)?.weightKg : undefined
     return recoveryAdvice(data?.checkIns ?? [], data?.healthLogs ?? [], weight, data?.userProfile)
   }, [data?.checkIns, data?.healthLogs, data?.userProfile])
+
+  const expertUi = isExpertUi(data?.userProfile)
 
   const saludKpis = useMemo(() => {
     if (!data) return []
@@ -140,7 +144,7 @@ export function SaludTab() {
             hint: kpiHintWithDate('último', lastBodyFat.date),
           }
         : null,
-      navy.percent != null
+      expertUi && navy.percent != null
         ? {
             label: 'Grasa Navy',
             value: `${navy.percent}%`,
@@ -164,7 +168,7 @@ export function SaludTab() {
             }
           : null,
     ].filter((x): x is { label: string; value: string; hint: string } => x != null)
-  }, [data])
+  }, [data, expertUi])
 
   if (!data) return null
 
@@ -346,19 +350,21 @@ export function SaludTab() {
                 )
               }}
             />
-            <OptionalChip
-              label="FC / HRV"
-              active={vitalsOn}
-              onClick={() => {
-                const next = !vitalsOn
-                setShowVitals(next)
-                setForm({
-                  ...draft,
-                  restingHeartRateBpm: next ? draft.restingHeartRateBpm : undefined,
-                  hrvMs: next ? draft.hrvMs : undefined,
-                })
-              }}
-            />
+            {expertUi ? (
+              <OptionalChip
+                label="FC / HRV"
+                active={vitalsOn}
+                onClick={() => {
+                  const next = !vitalsOn
+                  setShowVitals(next)
+                  setForm({
+                    ...draft,
+                    restingHeartRateBpm: next ? draft.restingHeartRateBpm : undefined,
+                    hrvMs: next ? draft.hrvMs : undefined,
+                  })
+                }}
+              />
+            ) : null}
             <OptionalChip label="Otra fecha" active={showDate} onClick={() => setShowDate((v) => !v)} />
           </div>
         </div>
@@ -401,16 +407,24 @@ export function SaludTab() {
               value={draft.restingHeartRateBpm}
               onValueChange={(v) => setForm({ ...draft, restingHeartRateBpm: v })}
             />
-            <CompactMetric
-              id="log-hrv"
-              label="HRV"
-              unit="ms"
-              mode="numeric"
-              min={5}
-              max={250}
-              value={draft.hrvMs}
-              onValueChange={(v) => setForm({ ...draft, hrvMs: v })}
-            />
+            <div>
+              <div className="mb-1 flex items-center gap-1 text-sm font-medium text-slate-400">
+                <span id="log-hrv-label">HRV</span>
+                <span className="font-normal text-slate-500">· ms</span>
+                <FieldHelp term="hrv" label="Ayuda sobre HRV" />
+              </div>
+              <NumericInput
+                id="log-hrv"
+                mode="numeric"
+                min={5}
+                max={250}
+                value={draft.hrvMs}
+                onValueChange={(v) => setForm({ ...draft, hrvMs: v })}
+                placeholder="—"
+                className="text-lg font-semibold tabular-nums"
+                aria-labelledby="log-hrv-label"
+              />
+            </div>
           </div>
         ) : null}
 
