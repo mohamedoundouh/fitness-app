@@ -7,7 +7,8 @@
 } from 'react'
 import { loadAppData, saveAppData, newId } from '../lib/storage'
 import type { FlashTone } from '../components/FlashMessage'
-import type { AppData, HealthLog, SessionExercise } from '../lib/types'
+import { hasCheckInValues } from '../lib/checkin'
+import type { AppData, DailyCheckIn, HealthLog, SessionExercise } from '../lib/types'
 import { lastWorkingSets } from '../lib/stats'
 import { AppContext, type AppContextValue, type FlashState } from './app-context'
 
@@ -205,6 +206,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteHealthLog: (id) =>
         mutate((d) => {
           d.healthLogs = d.healthLogs.filter((l) => l.id !== id)
+        }),
+      patchCheckIn: (date, patch) =>
+        mutate((d) => {
+          if (!d.checkIns) d.checkIns = []
+          const idx = d.checkIns.findIndex((c) => c.date === date)
+          const base: DailyCheckIn =
+            idx >= 0 ? { ...d.checkIns[idx]! } : { id: newId(), date }
+          const merged: DailyCheckIn = { ...base, ...patch, id: base.id, date }
+          if (!hasCheckInValues(merged)) {
+            if (idx >= 0) d.checkIns.splice(idx, 1)
+            return
+          }
+          if (idx >= 0) d.checkIns[idx] = merged
+          else d.checkIns.unshift(merged)
+        }),
+      deleteCheckIn: (id) =>
+        mutate((d) => {
+          d.checkIns = d.checkIns.filter((c) => c.id !== id)
+        }),
+      updateSessionRpe: (sessionId, rpe) =>
+        mutate((d) => {
+          const session = d.sessions.find((s) => s.id === sessionId)
+          if (!session) return
+          if (rpe == null) {
+            delete session.rpe
+          } else {
+            session.rpe = rpe
+          }
         }),
     }),
     [data, ready, loadError, retryLoad, flash, showFlash, clearFlash, mutate],

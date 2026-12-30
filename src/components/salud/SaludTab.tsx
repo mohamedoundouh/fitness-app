@@ -1,12 +1,16 @@
 ﻿import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
+import { recoveryAdvice } from '../../lib/advice'
+import { checkInSummary } from '../../lib/checkin'
 import { formatDisplayDate, todayIso } from '../../lib/stats'
 import { formatBmi } from '../../lib/numbers'
-import type { HealthLog } from '../../lib/types'
+import type { DailyCheckIn, HealthLog } from '../../lib/types'
 import { Button, EmptyState, IconButton, Input, NumericInput } from '../ui'
 import { CompactMetric, HeroMetric, OptionalChip, QuestionCard } from '../data-entry'
+import { AdviceList } from '../advice/AdviceCard'
 import { ConfirmDialog } from '../ConfirmDialog'
+import { DailyCheckInCard } from './DailyCheckInCard'
 
 type LogDraft = Omit<HealthLog, 'id'>
 
@@ -33,10 +37,11 @@ function fromLog(log: HealthLog): LogDraft {
 }
 
 export function SaludTab() {
-  const { data, updateProfile, upsertHealthLog, deleteHealthLog, showFlash } = useApp()
+  const { data, updateProfile, upsertHealthLog, deleteHealthLog, deleteCheckIn, showFlash } = useApp()
+  const [checkInDate, setCheckInDate] = useState(todayIso())
   const [form, setForm] = useState<LogDraft | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{ healthId?: string; checkInId?: string } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [showFat, setShowFat] = useState(false)
   const [showCals, setShowCals] = useState(false)
@@ -49,6 +54,11 @@ export function SaludTab() {
     () => [...(data?.healthLogs ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
     [data?.healthLogs],
   )
+  const history = useMemo(() => mergeHistory(data?.healthLogs ?? [], data?.checkIns ?? []), [data?.healthLogs, data?.checkIns])
+  const recovery = useMemo(() => {
+    const weight = data?.healthLogs.find((l) => l.weightKg != null)?.weightKg
+    return recoveryAdvice(data?.checkIns ?? [], data?.healthLogs ?? [], weight)
+  }, [data?.checkIns, data?.healthLogs])
 
   if (!data) return null
 
@@ -158,6 +168,9 @@ export function SaludTab() {
 
   return (
     <div className="space-y-4 pb-4">
+      <DailyCheckInCard date={checkInDate} onDateChange={setCheckInDate} />
+      <AdviceList items={recovery} />
+
       <QuestionCard
         question={question}
         hint="Lo único necesario es el peso. Grasa, calorías y macros se añaden solo si los quieres hoy."
@@ -349,31 +362,36 @@ export function SaludTab() {
       </div>
 
       <h2 className="text-lg font-semibold tracking-tight text-slate-100">Historial</h2>
-      {logs.length === 0 ? (
+      {history.length === 0 ? (
         <EmptyState
-          title="Aún no hay peso anotado"
-          description="Guarda el de hoy. El resto de datos de salud es opcional y solo se pide si lo activas."
+          title="Aún no hay nada anotado"
+          description="El check-in del día se guarda al tocar. El peso, cuando quieras."
         />
       ) : (
         <ul className="space-y-2">
-          {logs.map((log) => (
-            <li key={log.id}>
+          {history.map((row) => (
+            <li key={row.date}>
               <div className="flex items-start justify-between gap-2 rounded-radius-lg border border-slate-700/60 bg-surface-elevated px-4 py-3">
                 <div className="min-w-0">
-                  <p className="font-medium capitalize text-slate-100">{formatDisplayDate(log.date)}</p>
-                  <p className="mt-1 text-sm text-slate-400">{summaryLine(log)}</p>
+                  <p className="font-medium capitalize text-slate-100">{formatDisplayDate(row.date)}</p>
+                  <p className="mt-1 text-sm text-slate-400">{historySummary(row)}</p>
                 </div>
                 <div className="flex shrink-0">
                   <IconButton
                     label="Editar registro"
                     onClick={() => {
-                      applyLog(log)
+                      if (row.health) applyLog(row.health)
+                      setCheckInDate(row.date)
                       window.scrollTo({ top: 0, behavior: 'smooth' })
                     }}
                   >
                     <Pencil className="h-4 w-4" />
                   </IconButton>
-                  <IconButton label="Eliminar registro" variant="danger" onClick={() => setDeleteTarget(log.id)}>
+                  <IconButton
+                    label="Eliminar registro"
+                    variant="danger"
+                    onClick={() => setDeleteTarget({ healthId: row.health?.id, checkInId: row.checkIn?.id })}
+                  >
                     <Trash2 className="h-4 w-4" />
                   </IconButton>
                 </div>
@@ -386,15 +404,16 @@ export function SaludTab() {
       <ConfirmDialog
         open={deleteTarget != null}
         title="Eliminar registro"
-        message="¿Eliminar este registro de salud?"
+        message="¿Eliminar el peso y el check-in de este día?"
         confirmLabel="Eliminar"
         destructive
         onConfirm={() => {
-          if (deleteTarget) {
-            deleteHealthLog(deleteTarget)
-            if (editingId === deleteTarget) resetForm()
-            showFlash('Registro eliminado')
+          if (deleteTarget?.healthId) {
+            deleteHealthLog(deleteTarget.healthId)
+            if (editingId === deleteTarget.healthId) resetForm()
           }
+          if (deleteTarget?.checkInId) deleteCheckIn(deleteTarget.checkInId)
+          showFlash('Registro eliminado')
         }}
         onCancel={() => setDeleteTarget(null)}
       />
@@ -410,5 +429,26 @@ function summaryLine(log: HealthLog): string {
   if (log.protein != null) parts.push(`P ${log.protein}g`)
   if (log.carbs != null) parts.push(`C ${log.carbs}g`)
   if (log.fat != null) parts.push(`G ${log.fat}g`)
-  return parts.length ? parts.join(' · ') : 'Sin datos numéricos'
+  return parts.join(' · ')
+}
+
+function mergeHistory(healthLogs: HealthLog[], checkIns: DailyCheckIn[]) {
+  const dates = new Set([...healthLogs.map((l) => l.date), ...checkIns.map((c) => c.date)])
+  return [...dates]
+    .sort((a, b) => b.localeCompare(a))
+    .map((date) => ({
+      date,
+      health: healthLogs.find((l) => l.date === date),
+      checkIn: checkIns.find((c) => c.date === date),
+    }))
+}
+
+function historySummary(row: { health?: HealthLog; checkIn?: DailyCheckIn }): string {
+  const parts: string[] = []
+  if (row.health) {
+    const health = summaryLine(row.health)
+    if (health) parts.push(health)
+  }
+  if (row.checkIn) parts.push(checkInSummary(row.checkIn))
+  return parts.length ? parts.join(' · ') : 'Sin datos'
 }

@@ -1,10 +1,13 @@
-﻿import { useState } from 'react'
+﻿import { useMemo, useState } from 'react'
 import { useApp } from '../../context/useApp'
+import { sessionAdvice, type AdviceItem } from '../../lib/advice'
 import type { Exercise, GymSession } from '../../lib/types'
+import { AdviceList } from '../advice/AdviceCard'
 import { Button, EmptyState } from '../ui'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { PickExerciseModal } from './PickExerciseModal'
 import { ExerciseCard } from './ExerciseCard'
+import { SessionFeel } from './SessionFeel'
 import { SessionToolbar } from './SessionToolbar'
 
 interface Props {
@@ -12,14 +15,40 @@ interface Props {
   exercises: Exercise[]
   onBack: () => void
   onOpenCatalog: () => void
+  initialPickGroup?: string
 }
 
-export function SessionDetail({ session, exercises, onBack, onOpenCatalog }: Props) {
-  const { addExerciseToSession, removeSessionExercise, addSet, updateSet, deleteSet, deleteSession, showFlash } =
-    useApp()
-  const [pickOpen, setPickOpen] = useState(false)
+export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initialPickGroup }: Props) {
+  const {
+    data,
+    addExerciseToSession,
+    removeSessionExercise,
+    addSet,
+    updateSet,
+    deleteSet,
+    deleteSession,
+    updateSessionRpe,
+    showFlash,
+  } = useApp()
+  const [pickOpen, setPickOpen] = useState(Boolean(initialPickGroup))
+  const [pickGroup, setPickGroup] = useState<string | undefined>(initialPickGroup)
   const [removeTarget, setRemoveTarget] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+
+  const checkIn = data?.checkIns?.find((c) => c.date === session.date)
+  const advice = useMemo(
+    () => sessionAdvice(session, exercises, checkIn),
+    [session, exercises, checkIn],
+  )
+
+  const openPicker = (group?: string) => {
+    setPickGroup(group)
+    setPickOpen(true)
+  }
+
+  const onAdviceAction = (item: AdviceItem) => {
+    if (item.action?.type === 'add-exercise') openPicker(item.action.group)
+  }
 
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]))
   const isEmpty = session.exercises.length === 0
@@ -29,7 +58,7 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog }: Pro
       <SessionToolbar
         session={session}
         onBack={onBack}
-        onAddExercise={() => setPickOpen(true)}
+        onAddExercise={() => openPicker()}
         onOpenCatalog={onOpenCatalog}
         onDelete={isEmpty ? undefined : () => setDeleteOpen(true)}
       />
@@ -39,7 +68,7 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog }: Pro
           title="Sesión vacía"
           description="Elige un ejercicio. Solo anotaremos repeticiones y kilos por serie; si ya lo hiciste, copiamos la última vez."
           action={
-            <Button className="w-full" onClick={() => setPickOpen(true)}>
+            <Button className="w-full" onClick={() => openPicker()}>
               Añadir el primer ejercicio
             </Button>
           }
@@ -67,10 +96,18 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog }: Pro
         </div>
       )}
 
+      {!isEmpty ? <SessionFeel rpe={session.rpe} onChange={(rpe) => updateSessionRpe(session.id, rpe)} /> : null}
+
+      <AdviceList items={advice} onAction={onAdviceAction} />
+
       {pickOpen && (
         <PickExerciseModal
           exercises={exercises}
-          onClose={() => setPickOpen(false)}
+          preferredGroup={pickGroup}
+          onClose={() => {
+            setPickOpen(false)
+            setPickGroup(undefined)
+          }}
           onPick={(exerciseId) => {
             addExerciseToSession(session.id, exerciseId)
             showFlash('Ejercicio añadido a la sesión')

@@ -14,8 +14,8 @@ const StatsTab = lazy(() => import('./components/stats/StatsTab').then((m) => ({
 
 const subtitles: Record<TabId, string> = {
   gym: 'Hoy: ejercicios, repeticiones y kilos.',
-  salud: 'Hoy: el peso. Lo demás, si quieres.',
-  stats: 'Solo curvas de lo que ya anotaste.',
+  salud: 'Hoy: cómo estás y el peso. Lo demás, si quieres.',
+  stats: 'Series, sueño, proteína y carga. Solo si hay datos.',
 }
 
 const titles: Record<TabId, string> = {

@@ -38,5 +38,6 @@ export function createDefaultData(): AppData {
     sessions: [],
     profile: { heightCm: 175 },
     healthLogs: [],
+    checkIns: [],
   }
 }

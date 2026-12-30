@@ -8,13 +8,15 @@ export function PickExerciseModal({
   exercises,
   onClose,
   onPick,
+  preferredGroup,
 }: {
   exercises: Exercise[]
   onClose: () => void
   onPick: (exerciseId: string) => void
+  preferredGroup?: string
 }) {
   const [q, setQ] = useState('')
-  const [group, setGroup] = useState<string | 'all'>('all')
+  const [group, setGroup] = useState<string | 'all'>(preferredGroup ?? 'all')
 
   const grouped = useMemo(() => {
     const map = new Map<string, Exercise[]>()
