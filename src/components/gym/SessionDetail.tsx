@@ -10,6 +10,8 @@ import { PickExerciseModal } from './PickExerciseModal'
 import { ExerciseCard } from './ExerciseCard'
 import { SessionFeel } from './SessionFeel'
 import { SessionToolbar } from './SessionToolbar'
+import { SessionBlocksSection } from './SessionBlocksSection'
+import { QuickSessionTemplates } from './QuickSessionTemplates'
 
 const DEFAULT_REST_SEC = 90
 
@@ -92,6 +94,9 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
         restEndsAtMs={restEndsAtMs}
         onSkipRest={() => setRestEndsAtMs(null)}
       />
+
+      <QuickSessionTemplates sessionId={session.id} />
+      <SessionBlocksSection session={session} />
 
       {isEmpty ? (
         <EmptyState
