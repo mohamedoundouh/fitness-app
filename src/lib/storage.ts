@@ -11,8 +11,8 @@ interface FitnessDB extends DBSchema {
 }
 
 const DB_NAME = 'fitness-mo'
-/** v3: check-ins diarios y RPE de sesión viven en el blob `kv`; se normalizan al leer. */
-const DB_VERSION = 3
+/** v4: perfil local de usuario (userProfile) y preferencias de rutina en el blob `kv`. */
+const DB_VERSION = 4
 
 let dbPromise: Promise<IDBPDatabase<FitnessDB>> | null = null
 

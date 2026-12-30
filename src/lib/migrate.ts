@@ -1,4 +1,5 @@
 ﻿import { DEFAULT_MUSCLE_GROUPS, createDefaultData } from './defaults'
+import { defaultRoutinePrefs, normalizeTemplateId } from './routineEngine'
 import { hasCheckInValues } from './checkin'
 import type {
   ActivityLevel,
@@ -8,8 +9,15 @@ import type {
   Exercise,
   GymSession,
   HealthLog,
+  AvoidPattern,
+  EquipmentTag,
+  ExperienceLevel,
+  PreferredSplit,
+  RoutinePrefs,
   Scale5,
   SessionExercise,
+  TrainingGoal,
+  UserProfile,
   WorkoutSet,
 } from './types'
 
@@ -238,6 +246,74 @@ function mergeMuscleGroups(stored: unknown): string[] {
   return merged
 }
 
+const GOALS = new Set<TrainingGoal>(['hipertrofia', 'fuerza', 'perdida_grasa', 'salud'])
+const EXPERIENCE = new Set<ExperienceLevel>(['beginner', 'intermediate', 'advanced'])
+const EQUIPMENT = new Set<EquipmentTag>([
+  'full_gym',
+  'dumbbells_bench',
+  'barbell_rack',
+  'cables',
+  'bodyweight_only',
+])
+const AVOID = new Set<AvoidPattern>([
+  'squat',
+  'hinge',
+  'horizontal_press',
+  'vertical_press',
+  'vertical_pull',
+  'overhead',
+])
+const SPLITS = new Set<PreferredSplit>(['auto', 'full_body', 'upper_lower', 'ppl', 'custom'])
+
+function safeStringList<T extends string>(raw: unknown, allowed: Set<T>, max: number): T[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const list = [...new Set(raw.map((v) => String(v).trim()).filter((v) => allowed.has(v as T)))] as T[]
+  return list.length ? list.slice(0, max) : undefined
+}
+
+function safeUserProfile(raw: unknown): UserProfile | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const u = raw as UserProfile
+  const displayName = String(u.displayName ?? '').trim()
+  const goal = GOALS.has(u.goal as TrainingGoal) ? (u.goal as TrainingGoal) : 'hipertrofia'
+  if (!displayName) return undefined
+  const days = bounded(numOpt(u.daysPerWeek), 2, 6)
+  return {
+    displayName: displayName.slice(0, 80),
+    goal,
+    experience: EXPERIENCE.has(u.experience as ExperienceLevel) ? u.experience : undefined,
+    daysPerWeek: days != null ? Math.round(days) : undefined,
+    equipment: safeStringList(u.equipment, EQUIPMENT, 6),
+    avoidPatterns: safeStringList(u.avoidPatterns, AVOID, 6),
+    avoidMuscleGroups: Array.isArray(u.avoidMuscleGroups)
+      ? [
+          ...new Set(
+            u.avoidMuscleGroups.map((g) => String(g).trim().toLowerCase()).filter(Boolean),
+          ),
+        ].slice(0, 12)
+      : undefined,
+    preferredSplit: SPLITS.has(u.preferredSplit as PreferredSplit) ? u.preferredSplit : undefined,
+    onboardingComplete: u.onboardingComplete === true,
+    pinSalt: typeof u.pinSalt === 'string' ? u.pinSalt : undefined,
+    pinHash: typeof u.pinHash === 'string' ? u.pinHash : undefined,
+    createdAt: typeof u.createdAt === 'string' ? u.createdAt : new Date().toISOString(),
+  }
+}
+
+function safeRoutinePrefs(raw: unknown, goal: TrainingGoal): RoutinePrefs | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const r = raw as RoutinePrefs
+  const templateId = normalizeTemplateId(String(r.templateId), goal)
+  const days = Array.isArray(r.activeWeekdays)
+    ? [...new Set(r.activeWeekdays.map((d) => Math.round(Number(d))).filter((d) => d >= 1 && d <= 7))]
+    : []
+  const fallback = defaultRoutinePrefs({ goal, experience: 'beginner', daysPerWeek: 3 })
+  return {
+    templateId,
+    activeWeekdays: days.length ? days : fallback.activeWeekdays,
+  }
+}
+
 export function normalizeAppData(stored: Partial<AppData> | undefined): AppData {
   const defaults = createDefaultData()
   if (!stored) return defaults
@@ -248,6 +324,9 @@ export function normalizeAppData(stored: Partial<AppData> | undefined): AppData 
   const height = Number(stored.profile?.heightCm)
   const heightCm = Number.isFinite(height) && height >= 100 && height <= 250 ? height : defaults.profile.heightCm
 
+  const userProfile = safeUserProfile((stored as Partial<AppData>).userProfile)
+  const goal = userProfile?.goal ?? 'hipertrofia'
+
   return {
     muscleGroups: mergeMuscleGroups(stored.muscleGroups),
     exercises,
@@ -256,6 +335,8 @@ export function normalizeAppData(stored: Partial<AppData> | undefined): AppData 
       heightCm,
       baselineBodyFat: bounded(numOpt(stored.profile?.baselineBodyFat), 0, 80),
     },
+    userProfile,
+    routinePrefs: safeRoutinePrefs((stored as Partial<AppData>).routinePrefs, goal),
     healthLogs: safeHealthLogs(stored.healthLogs),
     checkIns: safeCheckIns((stored as Partial<AppData>).checkIns),
   }

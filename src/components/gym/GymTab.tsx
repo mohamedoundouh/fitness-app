@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarPlus, ChevronRight, Dumbbell, ListOrdered } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import { gymHomeAdvice, type AdviceItem } from '../../lib/advice'
@@ -6,8 +6,10 @@ import { rpeLabel } from '../../lib/checkin'
 import { formatDisplayDate, todayIso, volumeForSession } from '../../lib/stats'
 import { formatVolume } from '../../lib/numbers'
 import { AdviceList } from '../advice/AdviceCard'
+import { FadeIn } from '../motion/MotionPrimitives'
 import { Button, Card, EmptyState, Input, SectionTitle } from '../ui'
 import { ExerciseCatalog } from './ExerciseCatalog'
+import { RoutinesSection } from './RoutinesSection'
 import { SessionDetail } from './SessionDetail'
 
 export function GymTab({
@@ -27,10 +29,18 @@ export function GymTab({
     [data?.sessions],
   )
 
+  const routinesRef = useRef<HTMLDivElement>(null)
+
   const advice = useMemo(
     () =>
       data
-        ? gymHomeAdvice(data.sessions, data.exercises, data.checkIns ?? [])
+        ? gymHomeAdvice(
+            data.sessions,
+            data.exercises,
+            data.checkIns ?? [],
+            data.userProfile,
+            data.routinePrefs,
+          )
         : [],
     [data],
   )
@@ -85,13 +95,22 @@ export function GymTab({
   }
 
   const onAdviceAction = (item: AdviceItem) => {
-    if (item.action?.type !== 'add-exercise') return
-    setPendingGroup(item.action.group)
-    openOrCreate(todayIso())
+    const action = item.action
+    if (!action) return
+    if (action.type === 'open-routines') {
+      routinesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
+    if (action.type === 'open-onboarding') return
+    if (action.type === 'add-exercise') {
+      setPendingGroup(action.group)
+      openOrCreate(todayIso())
+    }
   }
 
   return (
     <div className="space-y-4">
+      <FadeIn>
       <Card className="space-y-3">
         <h2 className="text-xl font-bold tracking-tight text-white">¿Entrenaste hoy?</h2>
         <p className="text-sm text-slate-400">Abrimos el día y solo pedimos ejercicios, repeticiones y kilos.</p>
@@ -118,6 +137,11 @@ export function GymTab({
           </div>
         ) : null}
       </Card>
+      </FadeIn>
+
+      <div ref={routinesRef}>
+        <RoutinesSection onStartSession={(sessionId) => setActiveSessionId(sessionId)} />
+      </div>
 
       <AdviceList items={advice} onAction={onAdviceAction} />
 

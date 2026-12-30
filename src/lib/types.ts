@@ -57,6 +57,47 @@ export interface HealthProfile {
   baselineBodyFat?: number
 }
 
+/** Objetivo principal (mapeo producto ↔ spec: hipertrofia→hypertrophy, salud→general_health). */
+export type TrainingGoal = 'hipertrofia' | 'fuerza' | 'perdida_grasa' | 'salud'
+
+export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced'
+
+export type EquipmentTag = 'full_gym' | 'dumbbells_bench' | 'barbell_rack' | 'cables' | 'bodyweight_only'
+
+export type AvoidPattern = 'squat' | 'hinge' | 'horizontal_press' | 'vertical_press' | 'vertical_pull' | 'overhead'
+
+export type PreferredSplit = 'auto' | 'full_body' | 'upper_lower' | 'ppl' | 'custom'
+
+export interface UserProfile {
+  displayName: string
+  goal: TrainingGoal
+  experience?: ExperienceLevel
+  daysPerWeek?: number
+  equipment?: EquipmentTag[]
+  avoidPatterns?: AvoidPattern[]
+  avoidMuscleGroups?: string[]
+  preferredSplit?: PreferredSplit
+  onboardingComplete: boolean
+  pinSalt?: string
+  pinHash?: string
+  createdAt: string
+}
+
+/** Plantillas §4 investigación (6 rutinas). */
+export type RoutineTemplateId =
+  | 'full_body_hypertrophy'
+  | 'upper_lower_hypertrophy'
+  | 'ppl_hypertrophy'
+  | 'strength_3day'
+  | 'health_acsm'
+  | 'fat_loss_upper_lower'
+
+export interface RoutinePrefs {
+  templateId: RoutineTemplateId
+  /** Días activos 1=lun … 7=dom (ISO). */
+  activeWeekdays: number[]
+}
+
 export interface HealthLog {
   id: string
   date: string
@@ -73,6 +114,8 @@ export interface AppData {
   exercises: Exercise[]
   sessions: GymSession[]
   profile: HealthProfile
+  userProfile?: UserProfile
+  routinePrefs?: RoutinePrefs
   healthLogs: HealthLog[]
   checkIns: DailyCheckIn[]
 }

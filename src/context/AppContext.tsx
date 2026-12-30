@@ -8,7 +8,12 @@
 import { loadAppData, saveAppData, newId } from '../lib/storage'
 import type { FlashTone } from '../components/FlashMessage'
 import { hasCheckInValues } from '../lib/checkin'
-import type { AppData, DailyCheckIn, HealthLog, SessionExercise } from '../lib/types'
+import {
+  defaultRoutinePrefs,
+  defaultSetsForGoal,
+  pickExercisesForDay,
+} from '../lib/routineEngine'
+import type { AppData, DailyCheckIn, HealthLog, SessionExercise, UserProfile } from '../lib/types'
 import { lastWorkingSets } from '../lib/stats'
 import { AppContext, type AppContextValue, type FlashState } from './app-context'
 
@@ -235,6 +240,70 @@ export function AppProvider({ children }: { children: ReactNode }) {
             session.rpe = rpe
           }
         }),
+      updateUserProfile: (patch) =>
+        mutate((d) => {
+          if (!d.userProfile) return
+          d.userProfile = { ...d.userProfile, ...patch }
+          if (patch.goal && d.routinePrefs) {
+            const prefs = defaultRoutinePrefs(d.userProfile)
+            d.routinePrefs = { ...prefs, activeWeekdays: d.routinePrefs.activeWeekdays }
+          }
+        }),
+      completeOnboarding: (payload) =>
+        mutate((d) => {
+          const profile: UserProfile = {
+            displayName: payload.displayName.trim(),
+            goal: payload.goal,
+            experience: payload.experience ?? 'beginner',
+            daysPerWeek: payload.daysPerWeek,
+            avoidPatterns: payload.avoidPatterns,
+            preferredSplit: 'auto',
+            onboardingComplete: true,
+            pinSalt: payload.pinSalt,
+            pinHash: payload.pinHash,
+            createdAt: new Date().toISOString(),
+          }
+          d.userProfile = profile
+          d.routinePrefs = defaultRoutinePrefs(profile)
+        }),
+      updateRoutinePrefs: (prefs) =>
+        mutate((d) => {
+          d.routinePrefs = prefs
+        }),
+      startRoutineDay: (date, day) => {
+        const existing = data?.sessions.find((s) => s.date === date)
+        const sessionId = existing?.id ?? newId()
+        const goal = data?.userProfile?.goal ?? 'hipertrofia'
+        const templateSets = defaultSetsForGoal(goal)
+        mutate((d) => {
+          let session = d.sessions.find((s) => s.date === date)
+          if (!session) {
+            session = { id: sessionId, date, exercises: [] }
+            d.sessions.unshift(session)
+          }
+          const picks = pickExercisesForDay(day, d.exercises, d.userProfile)
+          const present = new Set(session.exercises.map((e) => e.exerciseId))
+          for (const ex of picks) {
+            if (present.has(ex.id)) continue
+            const previous = lastWorkingSets(d.sessions, ex.id, session.id)
+            const sets =
+              previous.length > 0
+                ? previous.map((s) => ({ id: newId(), reps: s.reps, kg: s.kg }))
+                : Array.from({ length: templateSets.setCount }, () => ({
+                    id: newId(),
+                    reps: templateSets.reps,
+                    kg: templateSets.kg,
+                  }))
+            session.exercises.push({
+              id: newId(),
+              exerciseId: ex.id,
+              sets,
+            })
+          }
+        })
+        showFlash('Sesión preparada con ejercicios sugeridos')
+        return sessionId
+      },
       replaceAppData: (next) => {
         setData(next)
         void saveAppData(next).catch(() => {
