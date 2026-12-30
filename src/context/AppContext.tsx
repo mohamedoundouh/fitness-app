@@ -385,6 +385,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             protein: meal.protein != null ? Math.max(0, meal.protein) : undefined,
             carbs: meal.carbs != null ? Math.max(0, meal.carbs) : undefined,
             fat: meal.fat != null ? Math.max(0, meal.fat) : undefined,
+            ...(meal.approximate === true ? { approximate: true } : {}),
           }
           if (!entry.name) return
           if (idx >= 0) {

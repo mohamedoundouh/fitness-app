@@ -166,6 +166,8 @@ export interface QuickMeal {
   protein?: number
   carbs?: number
   fat?: number
+  /** Comida registrada desde el catálogo orientativo. */
+  approximate?: boolean
 }
 
 export type SupplementKind = 'vitamin' | 'mineral' | 'protein' | 'creatine' | 'omega3' | 'other'

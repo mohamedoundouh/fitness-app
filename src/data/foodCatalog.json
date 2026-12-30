@@ -1,0 +1,28 @@
+﻿{
+  "version": 1,
+  "model": "per100g",
+  "items": [
+    { "id": "platano", "name": "Plátano", "category": "fruta", "per100g": { "kcal": 89, "proteinG": 1.1, "carbsG": 23, "fatG": 0.3 }, "defaultServingG": 120, "servingLabel": "1 unidad mediana" },
+    { "id": "manzana", "name": "Manzana", "category": "fruta", "per100g": { "kcal": 52, "proteinG": 0.3, "carbsG": 14, "fatG": 0.2 }, "defaultServingG": 180, "servingLabel": "1 unidad" },
+    { "id": "arroz-cocido", "name": "Arroz blanco cocido", "category": "cereal", "per100g": { "kcal": 130, "proteinG": 2.7, "carbsG": 28, "fatG": 0.3 }, "defaultServingG": 200, "servingLabel": "1 bol pequeño" },
+    { "id": "pasta-cocida", "name": "Pasta cocida", "category": "cereal", "per100g": { "kcal": 131, "proteinG": 5, "carbsG": 25, "fatG": 1.1 }, "defaultServingG": 220, "servingLabel": "1 plato" },
+    { "id": "avena", "name": "Avena en copos (seca)", "category": "cereal", "per100g": { "kcal": 379, "proteinG": 13, "carbsG": 67, "fatG": 7 }, "defaultServingG": 50, "servingLabel": "5 cucharadas" },
+    { "id": "pan-integral", "name": "Pan integral", "category": "cereal", "per100g": { "kcal": 247, "proteinG": 13, "carbsG": 41, "fatG": 3.4 }, "defaultServingG": 60, "servingLabel": "2 rebanadas" },
+    { "id": "pechuga-pollo", "name": "Pechuga de pollo (cocida)", "category": "carne", "per100g": { "kcal": 165, "proteinG": 31, "carbsG": 0, "fatG": 3.6 }, "defaultServingG": 150, "servingLabel": "1 pechuga pequeña" },
+    { "id": "huevo", "name": "Huevo cocido", "category": "otro", "per100g": { "kcal": 155, "proteinG": 13, "carbsG": 1.1, "fatG": 11 }, "defaultServingG": 50, "servingLabel": "1 huevo" },
+    { "id": "atun-lata", "name": "Atún en lata (agua)", "category": "pescado", "per100g": { "kcal": 116, "proteinG": 26, "carbsG": 0, "fatG": 1 }, "defaultServingG": 80, "servingLabel": "1 lata pequeña" },
+    { "id": "salmon", "name": "Salmón (cocido)", "category": "pescado", "per100g": { "kcal": 208, "proteinG": 20, "carbsG": 0, "fatG": 13 }, "defaultServingG": 120, "servingLabel": "1 filete" },
+    { "id": "leche-semidesnatada", "name": "Leche semidesnatada", "category": "lacteo", "per100g": { "kcal": 46, "proteinG": 3.4, "carbsG": 4.8, "fatG": 1.6 }, "defaultServingG": 200, "servingLabel": "1 vaso" },
+    { "id": "yogur-natural", "name": "Yogur natural", "category": "lacteo", "per100g": { "kcal": 61, "proteinG": 3.5, "carbsG": 4.7, "fatG": 3.3 }, "defaultServingG": 125, "servingLabel": "1 yogur" },
+    { "id": "queso-fresco", "name": "Queso fresco batido", "category": "lacteo", "per100g": { "kcal": 81, "proteinG": 11, "carbsG": 4, "fatG": 2.5 }, "defaultServingG": 150, "servingLabel": "1 tarrina" },
+    { "id": "aceite-oliva", "name": "Aceite de oliva", "category": "grasa", "per100g": { "kcal": 884, "proteinG": 0, "carbsG": 0, "fatG": 100 }, "defaultServingG": 10, "servingLabel": "1 cucharada" },
+    { "id": "aguacate", "name": "Aguacate", "category": "fruta", "per100g": { "kcal": 160, "proteinG": 2, "carbsG": 9, "fatG": 15 }, "defaultServingG": 80, "servingLabel": "medio aguacate" },
+    { "id": "brocoli", "name": "Brócoli cocido", "category": "verdura", "per100g": { "kcal": 35, "proteinG": 2.4, "carbsG": 7, "fatG": 0.4 }, "defaultServingG": 150, "servingLabel": "1 ración" },
+    { "id": "lentejas-cocidas", "name": "Lentejas cocidas", "category": "legumbre", "per100g": { "kcal": 116, "proteinG": 9, "carbsG": 20, "fatG": 0.4 }, "defaultServingG": 200, "servingLabel": "1 plato" },
+    { "id": "garbanzos-cocidos", "name": "Garbanzos cocidos", "category": "legumbre", "per100g": { "kcal": 164, "proteinG": 9, "carbsG": 27, "fatG": 2.6 }, "defaultServingG": 150, "servingLabel": "1 bol" },
+    { "id": "almendras", "name": "Almendras", "category": "snack", "per100g": { "kcal": 579, "proteinG": 21, "carbsG": 22, "fatG": 50 }, "defaultServingG": 28, "servingLabel": "un puñado" },
+    { "id": "batido-proteina", "name": "Batido proteína (polvo + agua)", "category": "snack", "per100g": { "kcal": 400, "proteinG": 80, "carbsG": 8, "fatG": 5 }, "defaultServingG": 30, "servingLabel": "1 scoop" },
+    { "id": "cafe-leche", "name": "Café con leche", "category": "bebida", "per100g": { "kcal": 40, "proteinG": 1.6, "carbsG": 4, "fatG": 1.8 }, "defaultServingG": 200, "servingLabel": "1 taza" },
+    { "id": "cerveza", "name": "Cerveza", "category": "bebida", "per100g": { "kcal": 43, "proteinG": 0.5, "carbsG": 3.6, "fatG": 0 }, "defaultServingG": 330, "servingLabel": "1 caña" }
+  ]
+}

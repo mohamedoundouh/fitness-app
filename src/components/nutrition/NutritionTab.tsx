@@ -9,11 +9,14 @@ import {
   Pill,
   Activity,
   UserRound,
+  BookOpen,
 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import { GLASS_ML, formatWaterShort, hasCheckInValues, mlToGlasses } from '../../lib/checkin'
 import { checkInForDate, healthLogForDate, latestHealthLogWithWeight } from '../../lib/metrics'
 import { ageFromBirthYear, estimateMetabolism } from '../../lib/metabolism'
+import { expertCalorieGoalDetail, plainCalorieGoalSummary } from '../../lib/calorieGoal'
+import { quickMealFromCatalogItem, type FoodCatalogItem } from '../../lib/foodCatalog'
 import { aggregateDayNutrition, macroProgress } from '../../lib/nutrition'
 import { todayIso } from '../../lib/stats'
 import { isExpertUi } from '../../lib/uiMode'
@@ -33,6 +36,7 @@ import {
   ModuleHeader,
   NumericInput,
 } from '../ui'
+import { PickFoodModal } from './PickFoodModal'
 
 const KIND_LABEL: Record<SupplementKind, string> = {
   vitamin: 'Vitamina',
@@ -74,6 +78,8 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
   const [supDose, setSupDose] = useState('')
   const [supKind, setSupKind] = useState<SupplementKind>('other')
   const [supSchedule, setSupSchedule] = useState<SupplementSchedule>('morning')
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
 
   const snapshot = useMemo(() => {
     if (!data) return null
@@ -162,6 +168,26 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
   const calProgress = macroProgress(snapshot.totals.calories, targets?.calories)
   const proteinProgress = macroProgress(snapshot.totals.protein, targets?.proteinG)
 
+  const calorieGoalCopy =
+    snapshot.metabolism.tdee != null && targets
+      ? plainCalorieGoalSummary(
+          data.userProfile?.goal,
+          snapshot.metabolism.tdee,
+          targets.calories,
+        )
+      : null
+
+  const pickCatalogFood = (item: FoodCatalogItem) => {
+    const meal = quickMealFromCatalogItem(item)
+    if (!meal) {
+      showFlash('No se pudo calcular la porción.', 'error')
+      return
+    }
+    addQuickMeal(today, meal)
+    setCatalogOpen(false)
+    showFlash('Comida añadida (aprox.)')
+  }
+
   const needsOnboarding =
     !snapshot.hasContent &&
     snapshot.metabolism.missing.filter((m) => m !== 'height').length >= 3
@@ -220,11 +246,28 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
             <StatPill label="TMB" value={`${snapshot.metabolism.bmr} kcal`} helpTerm="tmb" />
             <StatPill label="TDEE" value={`${snapshot.metabolism.tdee} kcal`} helpTerm="tdee" />
           </div>
-          {targets ? (
-            <p className="text-xs text-slate-500">
-              Objetivo diario orientativo: {targets.calories} kcal · {targets.proteinG} g P ·{' '}
-              {targets.carbsG} g C · {targets.fatG} g G
-            </p>
+          {targets && calorieGoalCopy ? (
+            <div className="space-y-2 text-xs text-slate-400">
+              {expertUi ? (
+                <p className="flex items-start gap-0.5 text-slate-500">
+                  {expertCalorieGoalDetail(
+                    data.userProfile?.goal,
+                    snapshot.metabolism.tdee!,
+                    targets.calories,
+                    snapshot.metabolism.bmr,
+                  )}
+                  <FieldHelp term="calorieGoal" className="-mr-1 shrink-0" />
+                </p>
+              ) : (
+                <>
+                  <p className="font-medium text-slate-300">{calorieGoalCopy.headline}</p>
+                  {calorieGoalCopy.detail ? <p className="text-slate-500">{calorieGoalCopy.detail}</p> : null}
+                </>
+              )}
+              <p className="text-slate-500">
+                Macros orientativas: {targets.proteinG} g P · {targets.carbsG} g C · {targets.fatG} g G
+              </p>
+            </div>
           ) : null}
         </Card>
       ) : (
@@ -308,49 +351,70 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
 
       <Card className="space-y-3 p-4">
         <h3 className="text-sm font-semibold text-slate-200">Comida rápida</h3>
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            addMeal()
-          }}
-        >
-          <Label htmlFor="meal-name">Nombre</Label>
-          <Input
-            id="meal-name"
-            placeholder="Ej. Batido post-entreno"
-            value={mealName}
-            onChange={(e) => setMealName(e.target.value)}
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <Field>
-              <Label htmlFor="meal-kcal">kcal</Label>
-              <NumericInput id="meal-kcal" value={mealKcal} onValueChange={setMealKcal} />
-            </Field>
-            <Field>
-              <Label htmlFor="meal-p">P (g)</Label>
-              <NumericInput id="meal-p" value={mealP} onValueChange={setMealP} />
-            </Field>
-            <Field>
-              <Label htmlFor="meal-c">C (g)</Label>
-              <NumericInput id="meal-c" value={mealC} onValueChange={setMealC} />
-            </Field>
-            <Field>
-              <Label htmlFor="meal-f">G (g)</Label>
-              <NumericInput id="meal-f" value={mealF} onValueChange={setMealF} />
-            </Field>
-          </div>
-          <Button type="button" className="w-full gap-2" onClick={addMeal}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Añadir comida
-          </Button>
-        </form>
+        <Button type="button" className="w-full gap-2" onClick={() => setCatalogOpen(true)}>
+          <BookOpen className="h-4 w-4" aria-hidden />
+          Elegir del catálogo
+        </Button>
+        {!manualOpen ? (
+          <button
+            type="button"
+            className="w-full text-center text-xs text-slate-500 underline-offset-2 hover:text-slate-400 hover:underline"
+            onClick={() => setManualOpen(true)}
+          >
+            Entrada manual de macros
+          </button>
+        ) : (
+          <form
+            className="space-y-2 border-t border-slate-800 pt-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              addMeal()
+            }}
+          >
+            <Label htmlFor="meal-name">Nombre</Label>
+            <Input
+              id="meal-name"
+              placeholder="Ej. Batido post-entreno"
+              value={mealName}
+              onChange={(e) => setMealName(e.target.value)}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <Field>
+                <Label htmlFor="meal-kcal">kcal</Label>
+                <NumericInput id="meal-kcal" value={mealKcal} onValueChange={setMealKcal} />
+              </Field>
+              <Field>
+                <Label htmlFor="meal-p">P (g)</Label>
+                <NumericInput id="meal-p" value={mealP} onValueChange={setMealP} />
+              </Field>
+              <Field>
+                <Label htmlFor="meal-c">C (g)</Label>
+                <NumericInput id="meal-c" value={mealC} onValueChange={setMealC} />
+              </Field>
+              <Field>
+                <Label htmlFor="meal-f">G (g)</Label>
+                <NumericInput id="meal-f" value={mealF} onValueChange={setMealF} />
+              </Field>
+            </div>
+            <Button type="button" className="w-full gap-2" onClick={addMeal}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Añadir comida manual
+            </Button>
+          </form>
+        )}
         {(snapshot.log?.quickMeals?.length ?? 0) > 0 ? (
           <ul className="divide-y divide-slate-800 rounded-radius-md border border-slate-800">
             {snapshot.log!.quickMeals!.map((meal) => (
               <li key={meal.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                 <div>
-                  <p className="font-medium text-slate-100">{meal.name}</p>
+                  <p className="flex flex-wrap items-center gap-1.5 font-medium text-slate-100">
+                    {meal.name}
+                    {meal.approximate ? (
+                      <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-amber-200/90">
+                        aprox.
+                      </span>
+                    ) : null}
+                  </p>
                   <p className="text-xs text-slate-500">
                     {Math.round(meal.calories)} kcal
                     {meal.protein != null ? ` · ${Math.round(meal.protein)} g P` : ''}
@@ -457,6 +521,10 @@ export function NutritionTab({ onGoSalud }: { onGoSalud?: () => void }) {
         <p className="text-center text-[11px] text-slate-500">
           Actividad del check-in de hoy usada en el factor TDEE.
         </p>
+      ) : null}
+
+      {catalogOpen ? (
+        <PickFoodModal onClose={() => setCatalogOpen(false)} onPick={pickCatalogFood} />
       ) : null}
     </FadeIn>
   )

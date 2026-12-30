@@ -166,6 +166,7 @@ function safeQuickMeals(raw: unknown): QuickMeal[] | undefined {
       protein: bounded(numOpt(m.protein), 0, 500),
       carbs: bounded(numOpt(m.carbs), 0, 500),
       fat: bounded(numOpt(m.fat), 0, 500),
+      ...(m.approximate === true ? { approximate: true } : {}),
     })
   }
   return meals.length ? meals : undefined
