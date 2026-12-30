@@ -2,6 +2,7 @@
 import { useApp } from '../../context/useApp'
 import { sessionAdvice, type AdviceItem } from '../../lib/advice'
 import { vibrateOnSetComplete } from '../../lib/haptics'
+import { detectSetPersonalRecord, filterCatalogForProfile } from '../../lib/trainingEngine'
 import type { Exercise, GymSession, WorkoutSet } from '../../lib/types'
 import { AdviceList } from '../advice/AdviceCard'
 import { Button, EmptyState } from '../ui'
@@ -43,15 +44,26 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
   const [removeTarget, setRemoveTarget] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [restEndsAtMs, setRestEndsAtMs] = useState<number | null>(null)
+  const [prSetIds, setPrSetIds] = useState<Set<string>>(() => new Set())
 
   const startRest = useCallback(() => {
     setRestEndsAtMs(Date.now() + DEFAULT_REST_SEC * 1000)
   }, [])
 
-  const onSetLogged = useCallback(() => {
-    vibrateOnSetComplete()
-    startRest()
-  }, [startRest])
+  const onSetLogged = useCallback(
+    (sessionExerciseId: string, setId: string, values: { reps: number; kg: number }) => {
+      vibrateOnSetComplete()
+      startRest()
+      const se = session.exercises.find((e) => e.id === sessionExerciseId)
+      if (!se || !data) return
+      const pr = detectSetPersonalRecord(values, data.sessions, se.exerciseId, session.id)
+      if (pr.isPr) {
+        setPrSetIds((prev) => new Set(prev).add(setId))
+        showFlash(pr.kind === 'e1rm' ? '¡Nuevo PR estimado (e1RM)!' : '¡Nuevo récord en la serie!')
+      }
+    },
+    [data, session.exercises, session.id, showFlash, startRest],
+  )
 
   const handleDeleteSet = useCallback(
     (sessionExerciseId: string, setId: string, snapshot: { set: WorkoutSet; index: number }) => {
@@ -79,6 +91,10 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
     if (item.action?.type === 'add-exercise') openPicker(item.action.group)
   }
 
+  const pickableExercises = useMemo(
+    () => filterCatalogForProfile(exercises, data?.userProfile),
+    [exercises, data?.userProfile],
+  )
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]))
   const isEmpty = session.exercises.length === 0
 
@@ -122,16 +138,16 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
                 onAddSet={() => {
                   const last = se.sets[se.sets.length - 1]
                   addSet(session.id, se.id, last?.reps ?? 10, last?.kg ?? 0)
-                  onSetLogged()
                 }}
                 onUpdateSet={(setId, patch) => updateSet(session.id, se.id, setId, patch)}
+                prSetIds={prSetIds}
                 onDeleteSet={(setId) => {
                   const index = se.sets.findIndex((s) => s.id === setId)
                   const removed = se.sets[index]
                   if (index < 0 || !removed) return
                   handleDeleteSet(se.id, setId, { set: removed, index })
                 }}
-                onSetComplete={onSetLogged}
+                onSetComplete={(setId, values) => onSetLogged(se.id, setId, values)}
               />
             )
           })}
@@ -144,7 +160,7 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
 
       {pickOpen && (
         <PickExerciseModal
-          exercises={exercises}
+          exercises={pickableExercises}
           preferredGroup={pickGroup}
           onClose={() => {
             setPickOpen(false)

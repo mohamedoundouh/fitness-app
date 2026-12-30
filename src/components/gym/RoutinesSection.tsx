@@ -2,14 +2,15 @@ import { useMemo, useState } from 'react'
 import { CalendarDays, ChevronRight, LayoutList } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import {
-  ROUTINE_TEMPLATES,
   activeDaysForPrefs,
   isoDateForWeekday,
   pickExercisesForDay,
+  routineTemplatesForProfile,
   templateById,
   weekdayLabel,
   type RoutineDayPlan,
 } from '../../lib/routineEngine'
+import { isTravelBodyweightMode, suggestBodyweightSession } from '../../lib/trainingEngine'
 import type { RoutineTemplateId } from '../../lib/types'
 import { Button, Card, SectionTitle, Sheet } from '../ui'
 import { FadeIn, StaggerItem, StaggerList } from '../motion/MotionPrimitives'
@@ -25,8 +26,16 @@ export function RoutinesSection({
   const prefs = data?.routinePrefs
   const template = prefs ? templateById(prefs.templateId) : null
   const days = useMemo(() => (prefs ? activeDaysForPrefs(prefs) : []), [prefs])
-
+  const templateOptions = useMemo(
+    () => routineTemplatesForProfile(data?.userProfile),
+    [data?.userProfile],
+  )
+  const travelMode = isTravelBodyweightMode(data?.userProfile ?? undefined)
   if (!data?.userProfile?.onboardingComplete) return null
+
+  const travelPicks = travelMode
+    ? suggestBodyweightSession(data.exercises, data.userProfile)
+    : []
 
   const chooseTemplate = (id: RoutineTemplateId) => {
     const tpl = templateById(id)
@@ -58,9 +67,17 @@ export function RoutinesSection({
           <>
             <p className="text-sm font-medium text-slate-200">{template.label}</p>
             <p className="text-sm text-slate-400">{template.description}</p>
+            {travelMode ? (
+              <p className="rounded-radius-md border border-accent/30 bg-accent/5 px-3 py-2 text-xs text-slate-300">
+                Modo viaje (solo peso corporal): sesiones filtradas.
+                {travelPicks.length
+                  ? ` Sugerencia rápida: ${travelPicks.map((e) => e.name).slice(0, 4).join(', ')}…`
+                  : ''}
+              </p>
+            ) : null}
             <StaggerList className="space-y-2">
               {days.map((day) => {
-                const exercises = pickExercisesForDay(day, data.exercises)
+                const exercises = pickExercisesForDay(day, data.exercises, data.userProfile)
                 const date = isoDateForWeekday(day.weekday)
                 const existing = data.sessions.find((s) => s.date === date)
                 const hasWork = (existing?.exercises.length ?? 0) > 0
@@ -103,7 +120,7 @@ export function RoutinesSection({
       {pickTemplate ? (
         <Sheet title="Plantillas de rutina" onClose={() => setPickTemplate(false)} size="auto">
           <div className="space-y-3">
-            {ROUTINE_TEMPLATES.map((tpl) => (
+            {templateOptions.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"

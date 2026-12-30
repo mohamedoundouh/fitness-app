@@ -8,6 +8,11 @@ import type {
   TrainingGoal,
   UserProfile,
 } from './types'
+import {
+  filterCatalogForProfile,
+  isTravelBodyweightMode,
+  substituteExercise,
+} from './trainingEngine'
 
 export interface RoutineDayPlan {
   weekday: number
@@ -283,16 +288,33 @@ export function normalizeTemplateId(id: string | undefined, goal: TrainingGoal):
   return LEGACY_TEMPLATE[id] ?? suggestTemplateId({ goal, experience: 'beginner', daysPerWeek: 3 })
 }
 
-export function suggestTemplateId(profile: Pick<UserProfile, 'goal' | 'experience' | 'daysPerWeek'>): RoutineTemplateId {
+export function suggestTemplateId(
+  profile: Pick<UserProfile, 'goal' | 'experience' | 'daysPerWeek' | 'equipment'>,
+): RoutineTemplateId {
   const days = profile.daysPerWeek ?? 3
   const exp = profile.experience ?? 'beginner'
+  if (isTravelBodyweightMode(profile as UserProfile)) return 'health_acsm'
   if (profile.goal === 'salud') return 'health_acsm'
   if (profile.goal === 'fuerza') return 'strength_3day'
   if (profile.goal === 'perdida_grasa') return 'fat_loss_upper_lower'
+  if (exp === 'beginner' && days >= 5) return 'upper_lower_hypertrophy'
   if (days >= 5 && exp !== 'beginner') return 'ppl_hypertrophy'
   if (days === 4) return 'upper_lower_hypertrophy'
   if (days <= 3) return 'full_body_hypertrophy'
   return 'upper_lower_hypertrophy'
+}
+
+export function routineTemplatesForProfile(
+  profile?: Pick<UserProfile, 'goal' | 'experience' | 'daysPerWeek' | 'equipment'>,
+): RoutineTemplate[] {
+  const goal = profile?.goal
+  const exp = profile?.experience ?? 'beginner'
+  return ROUTINE_TEMPLATES.filter((tpl) => {
+    if (goal && !tpl.goalHint.includes(goal)) return false
+    if (tpl.id === 'ppl_hypertrophy' && exp === 'beginner') return false
+    if (isTravelBodyweightMode(profile as UserProfile | undefined) && tpl.id === 'ppl_hypertrophy') return false
+    return true
+  })
 }
 
 export function defaultRoutinePrefs(profile: Pick<UserProfile, 'goal' | 'experience' | 'daysPerWeek'>): RoutinePrefs {
@@ -310,13 +332,19 @@ function normalizeName(name: string): string {
 
 export function pickExercisesForDay(day: RoutineDayPlan, catalog: Exercise[], profile?: UserProfile): Exercise[] {
   const avoidGroups = new Set(profile?.avoidMuscleGroups ?? [])
+  const filtered = filterCatalogForProfile(catalog, profile)
   const picked: Exercise[] = []
   const used = new Set<string>()
 
   const tryPick = (ex: Exercise | undefined) => {
     if (!ex || used.has(ex.id) || avoidGroups.has(ex.muscleGroup)) return
-    picked.push(ex)
-    used.add(ex.id)
+    let candidate = ex
+    if (!filtered.some((f) => f.id === ex.id)) {
+      candidate = substituteExercise(ex, catalog, profile) ?? ex
+      if (!filtered.some((f) => f.id === candidate.id)) return
+    }
+    picked.push(candidate)
+    used.add(candidate.id)
   }
 
   for (const seed of day.seedNames) {
@@ -330,7 +358,7 @@ export function pickExercisesForDay(day: RoutineDayPlan, catalog: Exercise[], pr
   for (const group of day.focusGroups) {
     if (avoidGroups.has(group)) continue
     if (picked.some((e) => e.muscleGroup === group)) continue
-    const fallback = catalog.find((e) => e.muscleGroup === group && !used.has(e.id))
+    const fallback = filtered.find((e) => e.muscleGroup === group && !used.has(e.id))
     tryPick(fallback)
   }
 
