@@ -3,6 +3,8 @@ import { ArrowLeft, MoreVertical, Plus } from 'lucide-react'
 import { rpeLabel } from '../../lib/checkin'
 import { formatDisplayDate, volumeForSession } from '../../lib/stats'
 import { formatVolume } from '../../lib/numbers'
+import { sessionActivityHint, sessionBestEstimatedOneRm } from '../../lib/sessionSummary'
+import { formatEstimatedOneRm } from '../../lib/strength'
 import { cn } from '../../lib/cn'
 import type { GymSession } from '../../lib/types'
 import { Button, IconButton } from '../ui'
@@ -32,6 +34,8 @@ export function SessionToolbar({
   const exerciseCount = session.exercises.length
   const setCount = session.exercises.reduce((n, e) => n + e.sets.length, 0)
   const volume = volumeForSession(session)
+  const bestE1rm = sessionBestEstimatedOneRm(session)
+  const activity = sessionActivityHint(session)
 
   useEffect(() => {
     if (!menuOpen) return
@@ -100,6 +104,8 @@ export function SessionToolbar({
         <p className={cn('text-sm text-slate-400', compactTitle ? '' : 'mt-1')}>
           {exerciseCount} ejercicio{exerciseCount === 1 ? '' : 's'} · {setCount} serie{setCount === 1 ? '' : 's'}
           {volume > 0 ? ` · ${formatVolume(volume)}` : ''}
+          {bestE1rm != null ? ` · ${formatEstimatedOneRm(bestE1rm)}` : ''}
+          {activity ? ` · ${activity}` : ''}
           {session.rpe != null ? ` · ${rpeLabel(session.rpe)}` : ''}
         </p>
       </div>

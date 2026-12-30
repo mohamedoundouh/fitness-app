@@ -4,6 +4,9 @@ import { useApp } from '../../context/useApp'
 import { gymHomeAdvice, type AdviceItem } from '../../lib/advice'
 import { rpeLabel } from '../../lib/checkin'
 import { formatDisplayDate, todayIso, volumeForSession } from '../../lib/stats'
+import { sessionActivityHint, sessionBestEstimatedOneRm } from '../../lib/sessionSummary'
+import { formatEstimatedOneRm } from '../../lib/strength'
+import { QUICK_SESSION_TEMPLATES } from '../../lib/sessionTemplates'
 import { formatVolume } from '../../lib/numbers'
 import { AdviceList } from '../advice/AdviceCard'
 import { FadeIn } from '../motion/MotionPrimitives'
@@ -17,7 +20,7 @@ export function GymTab({
 }: {
   onSessionOpen?: (open: boolean, sessionDate?: string) => void
 }) {
-  const { data, addSession } = useApp()
+  const { data, addSession, applyQuickSessionTemplate, showFlash } = useApp()
   const [pickDate, setPickDate] = useState(todayIso())
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
@@ -136,6 +139,26 @@ export function GymTab({
             </Button>
           </div>
         ) : null}
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Plantillas</p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {QUICK_SESSION_TEMPLATES.map((t) => (
+            <Button
+              key={t.id}
+              variant="secondary"
+              className="min-h-11 flex-1"
+              onClick={() => {
+                const today = todayIso()
+                const existing = data.sessions.find((s) => s.date === today)
+                const id = existing?.id ?? addSession(today)
+                applyQuickSessionTemplate(id, t.id)
+                setActiveSessionId(id)
+                showFlash(`Plantilla «${t.label}» lista para hoy`)
+              }}
+            >
+              {t.label}
+            </Button>
+          ))}
+        </div>
       </Card>
       </FadeIn>
 
@@ -170,6 +193,8 @@ export function GymTab({
             const sets = s.exercises.reduce((n, e) => n + e.sets.length, 0)
             const volume = volumeForSession(s)
             const feel = rpeLabel(s.rpe)
+            const e1rm = sessionBestEstimatedOneRm(s)
+            const activity = sessionActivityHint(s)
             return (
               <li key={s.id}>
                 <button
@@ -180,11 +205,19 @@ export function GymTab({
                   <div className="min-w-0 flex-1">
                     <p className="font-medium capitalize text-slate-100">{formatDisplayDate(s.date)}</p>
                     <p className="text-sm text-slate-400">
-                      {count === 0
+                      {count === 0 && !activity
                         ? 'Sin ejercicios'
-                        : `${count} ejercicio${count > 1 ? 's' : ''} · ${sets} serie${sets === 1 ? '' : 's'}${
-                            volume > 0 ? ` · ${formatVolume(volume)}` : ''
-                          }${feel ? ` · ${feel}` : ''}`}
+                        : [
+                            count > 0
+                              ? `${count} ejercicio${count > 1 ? 's' : ''} · ${sets} serie${sets === 1 ? '' : 's'}`
+                              : null,
+                            volume > 0 ? formatVolume(volume) : null,
+                            e1rm != null ? formatEstimatedOneRm(e1rm) : null,
+                            activity,
+                            feel,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                     </p>
                   </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-slate-500" aria-hidden />

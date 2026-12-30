@@ -7,14 +7,19 @@ import type {
   BodyMeasures,
   DailyCheckIn,
   Exercise,
+  CardioBlock,
+  ExerciseCategory,
   GymSession,
   HealthLog,
   AvoidPattern,
   EquipmentTag,
   ExperienceLevel,
+  MobilityBlock,
   PreferredSplit,
+  QuickSessionTemplateId,
   RoutinePrefs,
   Scale5,
+  SessionBlock,
   SessionExercise,
   TrainingGoal,
   UserProfile,
@@ -34,6 +39,14 @@ function safeSets(sets: unknown): WorkoutSet[] {
     }))
 }
 
+const EXERCISE_CATEGORIES = new Set<ExerciseCategory>(['strength', 'cardio', 'mobility'])
+const QUICK_TEMPLATES = new Set<QuickSessionTemplateId>(['fuerza', 'hiit', 'movilidad'])
+
+function safeExerciseCategory(v: unknown): ExerciseCategory | undefined {
+  if (typeof v !== 'string') return undefined
+  return EXERCISE_CATEGORIES.has(v as ExerciseCategory) ? (v as ExerciseCategory) : undefined
+}
+
 function safeSessionExercises(list: unknown): SessionExercise[] {
   if (!Array.isArray(list)) return []
   return list
@@ -42,7 +55,42 @@ function safeSessionExercises(list: unknown): SessionExercise[] {
       id: String(e.id || crypto.randomUUID()),
       exerciseId: String(e.exerciseId ?? ''),
       sets: safeSets(e.sets),
+      category: safeExerciseCategory((e as SessionExercise).category),
+      durationMinutes: bounded(numOpt((e as SessionExercise).durationMinutes), 1, 600),
     }))
+}
+
+function safeSessionBlocks(raw: unknown): SessionBlock[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const blocks: SessionBlock[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || !('kind' in item)) continue
+    const kind = String((item as SessionBlock).kind)
+    const id = String((item as SessionBlock).id || crypto.randomUUID())
+    const durationMinutes = bounded(numOpt((item as CardioBlock | MobilityBlock).durationMinutes), 1, 600)
+    if (durationMinutes == null) continue
+    if (kind === 'cardio') {
+      const c = item as CardioBlock
+      blocks.push({
+        id,
+        kind: 'cardio',
+        durationMinutes,
+        distanceKm: bounded(numOpt(c.distanceKm), 0.01, 500),
+        avgHeartRateBpm: bounded(numOpt(c.avgHeartRateBpm), 40, 230),
+        maxHeartRateBpm: bounded(numOpt(c.maxHeartRateBpm), 40, 250),
+        label: typeof c.label === 'string' ? c.label.slice(0, 80) : undefined,
+      })
+    } else if (kind === 'mobility') {
+      const m = item as MobilityBlock
+      blocks.push({
+        id,
+        kind: 'mobility',
+        durationMinutes,
+        label: typeof m.label === 'string' ? m.label.slice(0, 80) : undefined,
+      })
+    }
+  }
+  return blocks.length ? blocks : undefined
 }
 
 function mergeSessions(sessions: GymSession[]): GymSession[] {
@@ -56,9 +104,16 @@ function mergeSessions(sessions: GymSession[]): GymSession[] {
     const richer = session.exercises.length >= prev.exercises.length ? session : prev
     const other = richer === session ? prev : session
     const seen = new Set(richer.exercises.map((e) => e.id))
+    const blockIds = new Set((richer.blocks ?? []).map((b) => b.id))
+    const mergedBlocks = [
+      ...(richer.blocks ?? []),
+      ...(other.blocks ?? []).filter((b) => !blockIds.has(b.id)),
+    ]
     byDate.set(session.date, {
       ...richer,
       rpe: richer.rpe ?? other.rpe,
+      quickTemplateId: richer.quickTemplateId ?? other.quickTemplateId,
+      blocks: mergedBlocks.length ? mergedBlocks : undefined,
       exercises: [...richer.exercises, ...other.exercises.filter((e) => !seen.has(e.id))],
     })
   }
@@ -70,12 +125,21 @@ function safeSessions(sessions: unknown): GymSession[] {
   const cleaned = sessions
     .filter((s): s is GymSession => !!s && typeof s === 'object' && 'id' in s && typeof s.date === 'string')
     .filter((s) => ISO_DATE.test(s.date))
-    .map((s) => ({
-      id: String(s.id || crypto.randomUUID()),
-      date: s.date,
-      exercises: safeSessionExercises(s.exercises),
-      rpe: bounded(numOpt((s as GymSession).rpe), 1, 10),
-    }))
+    .map((s) => {
+      const quick =
+        typeof (s as GymSession).quickTemplateId === 'string' &&
+        QUICK_TEMPLATES.has((s as GymSession).quickTemplateId as QuickSessionTemplateId)
+          ? ((s as GymSession).quickTemplateId as QuickSessionTemplateId)
+          : undefined
+      return {
+        id: String(s.id || crypto.randomUUID()),
+        date: s.date,
+        exercises: safeSessionExercises(s.exercises),
+        blocks: safeSessionBlocks((s as GymSession).blocks),
+        quickTemplateId: quick,
+        rpe: bounded(numOpt((s as GymSession).rpe), 1, 10),
+      }
+    })
   return mergeSessions(cleaned)
 }
 
@@ -144,6 +208,7 @@ function safeExercises(list: unknown, fallback: Exercise[]): Exercise[] {
       id,
       name: String((raw as Exercise).name ?? '').trim() || 'Sin nombre',
       muscleGroup: String((raw as Exercise).muscleGroup ?? 'otros').trim().toLowerCase() || 'otros',
+      category: safeExerciseCategory((raw as Exercise).category),
     })
   }
   return exercises
@@ -293,6 +358,8 @@ function safeUserProfile(raw: unknown): UserProfile | undefined {
         ].slice(0, 12)
       : undefined,
     preferredSplit: SPLITS.has(u.preferredSplit as PreferredSplit) ? u.preferredSplit : undefined,
+    restingHeartRateBpm: bounded(numOpt(u.restingHeartRateBpm), 35, 120),
+    maxHeartRateBpm: bounded(numOpt(u.maxHeartRateBpm), 100, 230),
     onboardingComplete: u.onboardingComplete === true,
     pinSalt: typeof u.pinSalt === 'string' ? u.pinSalt : undefined,
     pinHash: typeof u.pinHash === 'string' ? u.pinHash : undefined,

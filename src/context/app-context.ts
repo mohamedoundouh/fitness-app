@@ -7,7 +7,9 @@ import type {
   Exercise,
   HealthLog,
   HealthProfile,
+  QuickSessionTemplateId,
   RoutinePrefs,
+  SessionBlock,
   UserProfile,
   WorkoutSet,
 } from '../lib/types'
@@ -55,6 +57,17 @@ export interface AppContextValue {
   patchCheckIn: (date: string, patch: Partial<Omit<DailyCheckIn, 'id' | 'date'>>) => void
   deleteCheckIn: (id: string) => void
   updateSessionRpe: (sessionId: string, rpe: number | undefined) => void
+  addSessionBlock: (
+    sessionId: string,
+    block: Omit<SessionBlock, 'id'>,
+  ) => void
+  updateSessionBlock: (
+    sessionId: string,
+    blockId: string,
+    patch: Partial<SessionBlock>,
+  ) => void
+  removeSessionBlock: (sessionId: string, blockId: string) => void
+  applyQuickSessionTemplate: (sessionId: string, templateId: QuickSessionTemplateId) => void
   updateUserProfile: (patch: Partial<UserProfile>) => void
   completeOnboarding: (payload: {
     displayName: string

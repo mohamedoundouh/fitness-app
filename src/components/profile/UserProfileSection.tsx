@@ -151,6 +151,46 @@ export function UserProfileSection() {
             </div>
           </div>
           <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+              Frecuencia cardíaca (Karvonen)
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="profile-rest-hr">Reposo (lpm)</Label>
+                <Input
+                  id="profile-rest-hr"
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="Ej. 60"
+                  value={profile.restingHeartRateBpm ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    updateUserProfile({
+                      restingHeartRateBpm: v === '' ? undefined : Math.max(35, Number(v) || 35),
+                    })
+                  }}
+                />
+              </div>
+              <div>
+                <Label htmlFor="profile-max-hr">Máxima (lpm)</Label>
+                <Input
+                  id="profile-max-hr"
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="Ej. 185"
+                  value={profile.maxHeartRateBpm ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    updateUserProfile({
+                      maxHeartRateBpm: v === '' ? undefined : Math.max(100, Number(v) || 100),
+                    })
+                  }}
+                />
+              </div>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">Opcional: para zonas en bloques de cardio.</p>
+          </div>
+          <div>
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Días / semana</p>
             <div className="flex flex-wrap gap-2">
               {DAYS.map((d) => (

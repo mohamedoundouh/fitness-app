@@ -13,7 +13,16 @@ import {
   defaultSetsForGoal,
   pickExercisesForDay,
 } from '../lib/routineEngine'
-import type { AppData, DailyCheckIn, HealthLog, SessionExercise, UserProfile } from '../lib/types'
+import { buildQuickSessionPrefill } from '../lib/sessionTemplates'
+import type {
+  AppData,
+  DailyCheckIn,
+  HealthLog,
+  QuickSessionTemplateId,
+  SessionBlock,
+  SessionExercise,
+  UserProfile,
+} from '../lib/types'
 import { lastWorkingSets } from '../lib/stats'
 import { AppContext, type AppContextValue, type FlashState } from './app-context'
 
@@ -251,6 +260,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
           } else {
             session.rpe = rpe
           }
+        }),
+      addSessionBlock: (sessionId, block) =>
+        mutate((d) => {
+          const session = d.sessions.find((s) => s.id === sessionId)
+          if (!session) return
+          if (!session.blocks) session.blocks = []
+          session.blocks.push({ ...block, id: newId() } as SessionBlock)
+        }),
+      updateSessionBlock: (sessionId, blockId, patch) =>
+        mutate((d) => {
+          const session = d.sessions.find((s) => s.id === sessionId)
+          const block = session?.blocks?.find((b) => b.id === blockId)
+          if (!block) return
+          Object.assign(block, patch)
+        }),
+      removeSessionBlock: (sessionId, blockId) =>
+        mutate((d) => {
+          const session = d.sessions.find((s) => s.id === sessionId)
+          if (!session?.blocks) return
+          session.blocks = session.blocks.filter((b) => b.id !== blockId)
+          if (session.blocks.length === 0) delete session.blocks
+        }),
+      applyQuickSessionTemplate: (sessionId, templateId) =>
+        mutate((d) => {
+          const session = d.sessions.find((s) => s.id === sessionId)
+          if (!session) return
+          const prefill = buildQuickSessionPrefill(templateId, d.exercises, newId)
+          const present = new Set(session.exercises.map((e) => e.exerciseId))
+          for (const row of prefill.exercises) {
+            if (present.has(row.exerciseId)) continue
+            session.exercises.push(row)
+          }
+          if (!session.blocks) session.blocks = []
+          const existingIds = new Set(session.blocks.map((b) => b.id))
+          for (const block of prefill.blocks) {
+            if (existingIds.has(block.id)) continue
+            session.blocks.push(block)
+          }
+          session.quickTemplateId = prefill.templateId as QuickSessionTemplateId
         }),
       updateUserProfile: (patch) =>
         mutate((d) => {

@@ -4,6 +4,7 @@ import type { Exercise, SessionExercise } from '../../lib/types'
 import { muscleGroupLabel } from '../../lib/format'
 import { formatVolume } from '../../lib/numbers'
 import { formatSetPreview, lastWorkingSets } from '../../lib/stats'
+import { bestEstimatedOneRmForSessionExercise, formatEstimatedOneRm } from '../../lib/strength'
 import { Button, Card, IconButton } from '../ui'
 import { SetRow, SetsHeader } from './SetRow'
 
@@ -32,6 +33,11 @@ export function ExerciseCard({
   const volume = sessionExercise.sets.reduce((t, s) => t + s.reps * s.kg, 0)
   const previous = exercise && data ? lastWorkingSets(data.sessions, exercise.id, sessionId) : []
   const previousPreview = previous.length ? formatSetPreview(previous) : null
+  const e1rm = bestEstimatedOneRmForSessionExercise(sessionExercise)
+  const mobility =
+    sessionExercise.category === 'mobility' && sessionExercise.durationMinutes != null
+      ? `${sessionExercise.durationMinutes} min movilidad`
+      : null
 
   return (
     <Card className="space-y-3">
@@ -42,6 +48,8 @@ export function ExerciseCard({
           <p className="mt-1 text-xs text-slate-500">
             {sessionExercise.sets.length} serie{sessionExercise.sets.length === 1 ? '' : 's'}
             {volume > 0 ? ` · ${formatVolume(volume)}` : ''}
+            {e1rm != null && e1rm > 0 ? ` · ${formatEstimatedOneRm(e1rm)}` : ''}
+            {mobility ? ` · ${mobility}` : ''}
           </p>
           {previousPreview ? (
             <p className="mt-1 text-xs text-slate-500">Última vez: {previousPreview}</p>

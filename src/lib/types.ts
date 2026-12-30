@@ -1,7 +1,11 @@
-﻿export interface Exercise {
+﻿/** Categoría de ejercicio en catálogo (por defecto fuerza). */
+export type ExerciseCategory = 'strength' | 'cardio' | 'mobility'
+
+export interface Exercise {
   id: string
   name: string
   muscleGroup: string
+  category?: ExerciseCategory
 }
 
 export interface WorkoutSet {
@@ -14,12 +18,43 @@ export interface SessionExercise {
   id: string
   exerciseId: string
   sets: WorkoutSet[]
+  category?: ExerciseCategory
+  /** Duración en minutos para entradas de movilidad sin series. */
+  durationMinutes?: number
 }
+
+export type SessionBlockKind = 'cardio' | 'mobility'
+
+export interface CardioBlock {
+  id: string
+  kind: 'cardio'
+  durationMinutes: number
+  distanceKm?: number
+  avgHeartRateBpm?: number
+  maxHeartRateBpm?: number
+  label?: string
+}
+
+export interface MobilityBlock {
+  id: string
+  kind: 'mobility'
+  durationMinutes: number
+  label?: string
+}
+
+export type SessionBlock = CardioBlock | MobilityBlock
+
+/** Plantillas rápidas de sesión (Fuerza / HIIT / Movilidad). */
+export type QuickSessionTemplateId = 'fuerza' | 'hiit' | 'movilidad'
 
 export interface GymSession {
   id: string
   date: string
   exercises: SessionExercise[]
+  /** Bloques de cardio o movilidad fuera del catálogo de series. */
+  blocks?: SessionBlock[]
+  /** Plantilla aplicada al crear la sesión (referencia). */
+  quickTemplateId?: QuickSessionTemplateId
   /** Esfuerzo percibido de la sesión (RPE 1–10). Opcional, 1 tap. */
   rpe?: number
 }
@@ -77,6 +112,10 @@ export interface UserProfile {
   avoidPatterns?: AvoidPattern[]
   avoidMuscleGroups?: string[]
   preferredSplit?: PreferredSplit
+  /** Karvonen: frecuencia en reposo (lpm). */
+  restingHeartRateBpm?: number
+  /** Karvonen: frecuencia máxima estimada o medida (lpm). */
+  maxHeartRateBpm?: number
   onboardingComplete: boolean
   pinSalt?: string
   pinHash?: string
