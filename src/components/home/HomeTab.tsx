@@ -21,6 +21,11 @@ import {
   type AdviceItem,
 } from '../../lib/advice'
 import { filterSilencedAdvice } from '../../lib/advicePrefs'
+import {
+  RECOVERY_STATUS_LABEL,
+  latestRecoveryFromCheckIns,
+  shouldShowRecoveryAlert,
+} from '../../lib/sleepRecovery'
 import { formatWaterShort, glassesToMl, hasCheckInValues, mlToGlasses } from '../../lib/checkin'
 import { healthLogForDate, checkInForDate, latestHealthLogWithWeight } from '../../lib/metrics'
 import { formatVolume } from '../../lib/numbers'
@@ -99,6 +104,8 @@ export function HomeTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
 
     const sleepHours = checkIn?.sleepHours
     const waterMl = checkIn?.waterMl ?? 0
+    const recovery = latestRecoveryFromCheckIns(data.checkIns ?? [])
+    const recoveryAlert = shouldShowRecoveryAlert(recovery, sleepHours)
 
     const recentVolumes = data.sessions
       .filter((s) => {
@@ -128,6 +135,8 @@ export function HomeTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
       sleepHours,
       proteinGKg,
       hero,
+      recovery,
+      recoveryAlert,
       hasSessionToday: weekSessions.some((s) => s.date === today),
     }
   }, [data, today])
@@ -184,6 +193,21 @@ export function HomeTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
             </div>
             <AdviceCard item={snapshot.hero} />
           </div>
+        </StaggerItem>
+      ) : null}
+
+      {snapshot.recoveryAlert ? (
+        <StaggerItem>
+          <Card className="border-violet-500/30 bg-violet-950/20 p-4">
+            <p className="text-sm font-semibold text-violet-200">Recuperación</p>
+            <p className="mt-1 text-sm text-slate-300">
+              {snapshot.sleepHours != null && snapshot.sleepHours < THRESHOLDS.sleepMinHours
+                ? `Sueño hoy por debajo de ${THRESHOLDS.sleepMinHours} h. `
+                : ''}
+              Estado: {RECOVERY_STATUS_LABEL[snapshot.recovery.status]}. Revisa Salud si quieres ajustar carga o
+              hábitos.
+            </p>
+          </Card>
         </StaggerItem>
       ) : null}
 

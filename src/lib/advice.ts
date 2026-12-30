@@ -4,6 +4,7 @@ import { exerciseStem, isIsolationStem } from './adviceStems'
 import { muscleGroupLabel } from './format'
 import { templateById, todayRoutineDay } from './routineEngine'
 import { effectiveSetsForGroup } from './volumeFractions'
+import { latestRecoveryFromCheckIns, shouldShowRecoveryAlert } from './sleepRecovery'
 import type { DailyCheckIn, Exercise, GymSession, HealthLog, RoutinePrefs, UserProfile } from './types'
 
 /**
@@ -601,6 +602,45 @@ export function recoveryAdvice(
         body: `Mayo Clinic sitúa el mínimo de adultos en ${THRESHOLDS.sleepMinHours} h. Dormir poco empeora recuperación y rendimiento; no sustituye series extra.`,
         source: 'Mayo Clinic; NSCA 7–9 h con entrenamiento intenso',
         priority: userProfile?.goal === 'perdida_grasa' ? 70 : 65,
+      })
+    }
+  }
+
+  const latestCheckIn = [...checkIns].sort((a, b) => b.date.localeCompare(a.date))[0]
+  if (
+    latestCheckIn?.sleepHours != null &&
+    latestCheckIn.sleepHours < THRESHOLDS.sleepMinHours &&
+    latestCheckIn.date === isoDate(new Date())
+  ) {
+    items.push({
+      id: 'sleep-low-today',
+      kind: 'recovery',
+      title: `Anoche: ${latestCheckIn.sleepHours.toLocaleString('es-ES', { maximumFractionDigits: 1 })} h`,
+      body: `Por debajo de ${THRESHOLDS.sleepMinHours} h hoy. Prioriza descanso antes de apretar el volumen.`,
+      source: 'Mayo Clinic; NSCA 7–9 h',
+      priority: 68,
+    })
+  }
+
+  const recoverySnap = latestRecoveryFromCheckIns(checkIns)
+  if (shouldShowRecoveryAlert(recoverySnap, latestCheckIn?.sleepHours)) {
+    if (recoverySnap.flags.includes('low_hrv')) {
+      items.push({
+        id: 'hrv-low',
+        kind: 'recovery',
+        title: 'HRV baja en el último check-in',
+        body: 'Un HRV bajo junto a fatiga puede indicar que conviene bajar intensidad o dormir más. Es orientativo, no diagnóstico.',
+        source: 'Señales de recuperación en check-in local',
+        priority: 64,
+      })
+    } else if (recoverySnap.status === 'low') {
+      items.push({
+        id: 'recovery-low',
+        kind: 'recovery',
+        title: 'Recuperación baja',
+        body: 'Sueño, energía o estrés del check-in sugieren ir con calma hoy. Ajusta carga si lo notas en el entreno.',
+        source: 'Puntuación orientativa de recuperación',
+        priority: 63,
       })
     }
   }

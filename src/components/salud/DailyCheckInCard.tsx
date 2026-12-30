@@ -27,7 +27,7 @@ export function DailyCheckInCard({
   date: string
   onDateChange: (date: string) => void
 }) {
-  const { data, patchCheckIn } = useApp()
+  const { data, patchCheckIn, updateUserProfile } = useApp()
   const checkIn = data?.checkIns?.find((c) => c.date === date)
   const [showDate, setShowDate] = useState(date !== todayIso())
   const [showSleep, setShowSleep] = useState(false)
@@ -43,6 +43,8 @@ export function DailyCheckInCard({
   const [showHips, setShowHips] = useState(false)
   const [showNeck, setShowNeck] = useState(false)
   const [showThigh, setShowThigh] = useState(false)
+  const [showRecovery, setShowRecovery] = useState(false)
+  const [showHabits, setShowHabits] = useState(false)
 
   useEffect(() => {
     setShowDate(date !== todayIso())
@@ -60,6 +62,17 @@ export function DailyCheckInCard({
   const measuresOn = showMeasures || hasAnyMeasure(checkIn?.measures)
   const sorenessOn = showSoreness || checkIn?.restDay === true || (checkIn?.soreGroups?.length ?? 0) > 0
   const stepsExactOn = showStepsExact || checkIn?.steps != null
+  const recoveryOn =
+    showRecovery ||
+    checkIn?.sleepInBedHours != null ||
+    checkIn?.restingHeartRateBpm != null ||
+    checkIn?.hrvMs != null
+  const habitsOn =
+    showHabits ||
+    checkIn?.habits?.breathingMinutes != null ||
+    checkIn?.habits?.meditationMinutes != null ||
+    checkIn?.habits?.customDone != null
+  const customLabel = data.userProfile?.customHabitLabel?.trim() || 'Hábito propio'
 
   const glasses = checkIn?.waterMl != null ? mlToGlasses(checkIn.waterMl) : 0
   const selectedMood = moodHint(checkIn?.mood)
@@ -154,6 +167,26 @@ export function DailyCheckInCard({
               if (!next) patch({ restDay: undefined, soreGroups: undefined })
             }}
           />
+          <OptionalChip
+            label="Recuperación"
+            active={recoveryOn}
+            onClick={() => {
+              const next = !recoveryOn
+              setShowRecovery(next)
+              if (!next) {
+                patch({ sleepInBedHours: undefined, restingHeartRateBpm: undefined, hrvMs: undefined })
+              }
+            }}
+          />
+          <OptionalChip
+            label="Hábitos"
+            active={habitsOn}
+            onClick={() => {
+              const next = !habitsOn
+              setShowHabits(next)
+              if (!next) patch({ habits: undefined })
+            }}
+          />
           <OptionalChip label="Otra fecha" active={showDate} onClick={() => setShowDate((v) => !v)} />
         </div>
       </div>
@@ -189,6 +222,108 @@ export function DailyCheckInCard({
             options={QUALITY_OPTIONS}
             onChange={(v) => patch({ sleepQuality: v as Scale5 | undefined })}
           />
+        </div>
+      ) : null}
+
+      {recoveryOn ? (
+        <div className="space-y-3">
+          <CompactMetric
+            id="sleep-in-bed"
+            label="Horas en cama"
+            unit="h"
+            mode="decimal"
+            min={0}
+            max={24}
+            value={checkIn?.sleepInBedHours}
+            onValueChange={(v) => patch({ sleepInBedHours: v })}
+          />
+          <CompactMetric
+            id="rhr"
+            label="FC reposo"
+            unit="lpm"
+            mode="numeric"
+            min={35}
+            max={120}
+            value={checkIn?.restingHeartRateBpm}
+            onValueChange={(v) => patch({ restingHeartRateBpm: v })}
+          />
+          <CompactMetric
+            id="hrv"
+            label="HRV"
+            unit="ms"
+            mode="numeric"
+            min={5}
+            max={250}
+            value={checkIn?.hrvMs}
+            onValueChange={(v) => patch({ hrvMs: v })}
+          />
+        </div>
+      ) : null}
+
+      {habitsOn ? (
+        <div className="space-y-3">
+          <CompactMetric
+            id="breath-min"
+            label="Respiración"
+            unit="min"
+            mode="numeric"
+            min={1}
+            max={120}
+            value={checkIn?.habits?.breathingMinutes}
+            onValueChange={(v) =>
+              patch({
+                habits: {
+                  ...checkIn?.habits,
+                  breathingMinutes: v,
+                },
+              })
+            }
+          />
+          <CompactMetric
+            id="meditation-min"
+            label="Meditación"
+            unit="min"
+            mode="numeric"
+            min={1}
+            max={120}
+            value={checkIn?.habits?.meditationMinutes}
+            onValueChange={(v) =>
+              patch({
+                habits: {
+                  ...checkIn?.habits,
+                  meditationMinutes: v,
+                },
+              })
+            }
+          />
+          {data.userProfile?.onboardingComplete ? (
+            <div>
+              <label htmlFor="custom-habit-label" className="mb-1 block text-sm font-medium text-slate-400">
+                Nombre del hábito propio
+              </label>
+              <Input
+                id="custom-habit-label"
+                placeholder="P. ej. Estiramientos"
+                value={data.userProfile.customHabitLabel ?? ''}
+                onChange={(e) =>
+                  updateUserProfile({ customHabitLabel: e.target.value.trim() || undefined })
+                }
+              />
+            </div>
+          ) : null}
+          <FilterChip
+            active={checkIn?.habits?.customDone === true}
+            onClick={() =>
+              patch({
+                habits: {
+                  ...checkIn?.habits,
+                  customDone: checkIn?.habits?.customDone ? undefined : true,
+                },
+              })
+            }
+          >
+            {customLabel}
+          </FilterChip>
         </div>
       ) : null}
 

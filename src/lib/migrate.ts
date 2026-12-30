@@ -6,6 +6,7 @@ import type {
   AppData,
   BodyMeasures,
   DailyCheckIn,
+  DailyHabits,
   Exercise,
   CardioBlock,
   ExerciseCategory,
@@ -201,6 +202,8 @@ function mergeHealthLogs(logs: HealthLog[]): HealthLog[] {
       protein: log.protein ?? prev.protein,
       carbs: log.carbs ?? prev.carbs,
       fat: log.fat ?? prev.fat,
+      restingHeartRateBpm: log.restingHeartRateBpm ?? prev.restingHeartRateBpm,
+      hrvMs: log.hrvMs ?? prev.hrvMs,
       quickMeals: mergeQuickMeals(log.quickMeals, prev.quickMeals),
     })
   }
@@ -221,6 +224,8 @@ function safeHealthLogs(logs: unknown): HealthLog[] {
       protein: bounded(numOpt(l.protein), 0, 1000),
       carbs: bounded(numOpt(l.carbs), 0, 2000),
       fat: bounded(numOpt(l.fat), 0, 1000),
+      restingHeartRateBpm: bounded(numOpt((l as HealthLog).restingHeartRateBpm), 35, 120),
+      hrvMs: bounded(numOpt((l as HealthLog).hrvMs), 5, 250),
       quickMeals: safeQuickMeals((l as HealthLog).quickMeals),
     }))
   return mergeHealthLogs(cleaned)
@@ -354,6 +359,22 @@ function safeSoreGroups(raw: unknown): string[] | undefined {
   return groups.length ? groups.slice(0, 20) : undefined
 }
 
+function safeDailyHabits(raw: unknown): DailyHabits | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const h = raw as DailyHabits
+  const next: DailyHabits = {
+    breathingMinutes: bounded(numOpt(h.breathingMinutes), 1, 120),
+    meditationMinutes: bounded(numOpt(h.meditationMinutes), 1, 120),
+    customDone: h.customDone === true ? true : h.customDone === false ? false : undefined,
+  }
+  return Object.values(next).some((v) => v != null) ? next : undefined
+}
+
+function mergeHabits(a?: DailyHabits, b?: DailyHabits): DailyHabits | undefined {
+  const merged = { ...b, ...a }
+  return safeDailyHabits(merged)
+}
+
 function mergeCheckIns(logs: DailyCheckIn[]): DailyCheckIn[] {
   const byDate = new Map<string, DailyCheckIn>()
   for (const log of logs) {
@@ -367,15 +388,19 @@ function mergeCheckIns(logs: DailyCheckIn[]): DailyCheckIn[] {
       date: log.date,
       mood: log.mood ?? prev.mood,
       sleepHours: log.sleepHours ?? prev.sleepHours,
+      sleepInBedHours: log.sleepInBedHours ?? prev.sleepInBedHours,
       sleepQuality: log.sleepQuality ?? prev.sleepQuality,
       steps: log.steps ?? prev.steps,
       activityLevel: log.activityLevel ?? prev.activityLevel,
       waterMl: log.waterMl ?? prev.waterMl,
       energy: log.energy ?? prev.energy,
       stress: log.stress ?? prev.stress,
+      restingHeartRateBpm: log.restingHeartRateBpm ?? prev.restingHeartRateBpm,
+      hrvMs: log.hrvMs ?? prev.hrvMs,
       measures: { ...prev.measures, ...log.measures },
       soreGroups: [...new Set([...(prev.soreGroups ?? []), ...(log.soreGroups ?? [])])],
       restDay: log.restDay ?? prev.restDay,
+      habits: mergeHabits(log.habits, prev.habits),
     })
   }
   return [...byDate.values()].filter(hasCheckInValues).sort((a, b) => b.date.localeCompare(a.date))
@@ -393,15 +418,19 @@ function safeCheckIns(logs: unknown): DailyCheckIn[] {
         date: l.date,
         mood: scale5(l.mood),
         sleepHours: bounded(numOpt(l.sleepHours), 0, 24),
+        sleepInBedHours: bounded(numOpt((l as DailyCheckIn).sleepInBedHours), 0, 24),
         sleepQuality: scale5(l.sleepQuality),
         steps: bounded(numOpt(l.steps), 0, 200000),
         activityLevel: safeActivity(l.activityLevel),
         waterMl: bounded(numOpt(l.waterMl), 0, 20000),
         energy: scale5(l.energy),
         stress: scale5(l.stress),
+        restingHeartRateBpm: bounded(numOpt((l as DailyCheckIn).restingHeartRateBpm), 35, 120),
+        hrvMs: bounded(numOpt((l as DailyCheckIn).hrvMs), 5, 250),
         measures: safeMeasures(l.measures),
         soreGroups: safeSoreGroups(l.soreGroups),
         restDay,
+        habits: safeDailyHabits((l as DailyCheckIn).habits),
       }
       return entry
     })
@@ -468,6 +497,10 @@ function safeUserProfile(raw: unknown): UserProfile | undefined {
     preferredSplit: SPLITS.has(u.preferredSplit as PreferredSplit) ? u.preferredSplit : undefined,
     restingHeartRateBpm: bounded(numOpt(u.restingHeartRateBpm), 35, 120),
     maxHeartRateBpm: bounded(numOpt(u.maxHeartRateBpm), 100, 230),
+    customHabitLabel:
+      typeof u.customHabitLabel === 'string' && u.customHabitLabel.trim()
+        ? u.customHabitLabel.trim().slice(0, 40)
+        : undefined,
     onboardingComplete: u.onboardingComplete === true,
     pinSalt: typeof u.pinSalt === 'string' ? u.pinSalt : undefined,
     pinHash: typeof u.pinHash === 'string' ? u.pinHash : undefined,
