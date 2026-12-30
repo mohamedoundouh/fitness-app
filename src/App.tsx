@@ -24,7 +24,7 @@ const StatsTab = lazy(() => import('./components/stats/StatsTab').then((m) => ({
 const subtitles: Record<TabId, string> = {
   home: 'Tu día: racha, hábitos y acceso rápido.',
   gym: 'Ejercicios, repeticiones y kilos.',
-  nutrition: 'Agua, calorías y macros de hoy (vista previa).',
+  nutrition: 'TMB/TDEE, comidas rápidas, suplementos y agua de hoy.',
   salud: 'Cómo estás y el peso. Lo demás, si quieres.',
   stats: 'Series, sueño, proteína y carga. Solo si hay datos.',
 }

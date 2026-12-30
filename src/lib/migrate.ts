@@ -11,6 +11,12 @@ import type {
   ExerciseCategory,
   GymSession,
   HealthLog,
+  MetabolicSex,
+  QuickMeal,
+  Supplement,
+  SupplementDayLog,
+  SupplementKind,
+  SupplementSchedule,
   AvoidPattern,
   EquipmentTag,
   ExperienceLevel,
@@ -143,6 +149,41 @@ function safeSessions(sessions: unknown): GymSession[] {
   return mergeSessions(cleaned)
 }
 
+function safeQuickMeals(raw: unknown): QuickMeal[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const meals: QuickMeal[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const m = item as QuickMeal
+    const name = typeof m.name === 'string' ? m.name.trim().slice(0, 80) : ''
+    const calories = bounded(numOpt(m.calories), 0, 5000)
+    if (!name || calories == null) continue
+    meals.push({
+      id: String(m.id || crypto.randomUUID()),
+      name,
+      calories,
+      protein: bounded(numOpt(m.protein), 0, 500),
+      carbs: bounded(numOpt(m.carbs), 0, 500),
+      fat: bounded(numOpt(m.fat), 0, 500),
+    })
+  }
+  return meals.length ? meals : undefined
+}
+
+function mergeQuickMeals(a?: QuickMeal[], b?: QuickMeal[]): QuickMeal[] | undefined {
+  const ids = new Set<string>()
+  const merged: QuickMeal[] = []
+  for (const list of [a, b]) {
+    if (!list) continue
+    for (const meal of list) {
+      if (ids.has(meal.id)) continue
+      ids.add(meal.id)
+      merged.push(meal)
+    }
+  }
+  return merged.length ? merged : undefined
+}
+
 function mergeHealthLogs(logs: HealthLog[]): HealthLog[] {
   const byDate = new Map<string, HealthLog>()
   for (const log of logs) {
@@ -160,6 +201,7 @@ function mergeHealthLogs(logs: HealthLog[]): HealthLog[] {
       protein: log.protein ?? prev.protein,
       carbs: log.carbs ?? prev.carbs,
       fat: log.fat ?? prev.fat,
+      quickMeals: mergeQuickMeals(log.quickMeals, prev.quickMeals),
     })
   }
   return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date))
@@ -179,8 +221,74 @@ function safeHealthLogs(logs: unknown): HealthLog[] {
       protein: bounded(numOpt(l.protein), 0, 1000),
       carbs: bounded(numOpt(l.carbs), 0, 2000),
       fat: bounded(numOpt(l.fat), 0, 1000),
+      quickMeals: safeQuickMeals((l as HealthLog).quickMeals),
     }))
   return mergeHealthLogs(cleaned)
+}
+
+const SUPPLEMENT_KINDS = new Set<SupplementKind>([
+  'vitamin',
+  'mineral',
+  'protein',
+  'creatine',
+  'omega3',
+  'other',
+])
+const SUPPLEMENT_SCHEDULES = new Set<SupplementSchedule>([
+  'morning',
+  'midday',
+  'evening',
+  'workout',
+  'bedtime',
+])
+
+function safeSupplements(raw: unknown): Supplement[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const list: Supplement[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const s = item as Supplement
+    const name = typeof s.name === 'string' ? s.name.trim().slice(0, 80) : ''
+    const dose = typeof s.dose === 'string' ? s.dose.trim().slice(0, 40) : ''
+    const kind = SUPPLEMENT_KINDS.has(s.kind as SupplementKind) ? s.kind : 'other'
+    const schedule = SUPPLEMENT_SCHEDULES.has(s.schedule as SupplementSchedule)
+      ? s.schedule
+      : 'morning'
+    if (!name || !dose) continue
+    list.push({
+      id: String(s.id || crypto.randomUUID()),
+      name,
+      kind,
+      dose,
+      schedule,
+    })
+  }
+  return list.length ? list.slice(0, 24) : undefined
+}
+
+function safeSupplementDayLogs(raw: unknown): SupplementDayLog[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const byDate = new Map<string, Set<string>>()
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const row = item as SupplementDayLog
+    if (typeof row.date !== 'string' || !ISO_DATE.test(row.date)) continue
+    const taken = Array.isArray(row.takenSupplementIds)
+      ? row.takenSupplementIds.map((id) => String(id)).filter(Boolean)
+      : []
+    if (!taken.length) continue
+    const set = byDate.get(row.date) ?? new Set<string>()
+    for (const id of taken) set.add(id)
+    byDate.set(row.date, set)
+  }
+  if (!byDate.size) return undefined
+  return [...byDate.entries()]
+    .map(([date, ids]) => ({ date, takenSupplementIds: [...ids].slice(0, 48) }))
+    .sort((a, b) => b.date.localeCompare(a.date))
+}
+
+function safeMetabolicSex(v: unknown): MetabolicSex | undefined {
+  return v === 'male' || v === 'female' ? v : undefined
 }
 
 function numOpt(v: unknown): number | undefined {
@@ -401,10 +509,14 @@ export function normalizeAppData(stored: Partial<AppData> | undefined): AppData 
     profile: {
       heightCm,
       baselineBodyFat: bounded(numOpt(stored.profile?.baselineBodyFat), 0, 80),
+      birthYear: bounded(numOpt(stored.profile?.birthYear), 1920, new Date().getFullYear() - 10),
+      sex: safeMetabolicSex(stored.profile?.sex),
     },
     userProfile,
     routinePrefs: safeRoutinePrefs((stored as Partial<AppData>).routinePrefs, goal),
     healthLogs: safeHealthLogs(stored.healthLogs),
     checkIns: safeCheckIns((stored as Partial<AppData>).checkIns),
+    supplements: safeSupplements((stored as Partial<AppData>).supplements),
+    supplementDayLogs: safeSupplementDayLogs((stored as Partial<AppData>).supplementDayLogs),
   }
 }

@@ -18,6 +18,7 @@ import type {
   AppData,
   DailyCheckIn,
   HealthLog,
+  QuickMeal,
   QuickSessionTemplateId,
   SessionBlock,
   SessionExercise,
@@ -213,6 +214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             }
           }
           const existingIdx = d.healthLogs.findIndex((l) => l.date === log.date)
+          const previous = existingIdx >= 0 ? d.healthLogs[existingIdx] : undefined
           const entry: HealthLog = {
             id: log.id ?? (existingIdx >= 0 ? d.healthLogs[existingIdx]!.id : newId()),
             date: log.date,
@@ -222,6 +224,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             protein: log.protein,
             carbs: log.carbs,
             fat: log.fat,
+            quickMeals: log.quickMeals ?? previous?.quickMeals,
           }
           if (existingIdx >= 0) {
             d.healthLogs[existingIdx] = { ...d.healthLogs[existingIdx], ...entry }
@@ -370,6 +373,99 @@ export function AppProvider({ children }: { children: ReactNode }) {
           showFlash('No se han podido guardar los datos importados', 'error')
         })
       },
+      addQuickMeal: (date, meal) =>
+        mutate((d) => {
+          const idx = d.healthLogs.findIndex((l) => l.date === date)
+          const entry: QuickMeal = {
+            id: meal.id ?? newId(),
+            name: meal.name.trim().slice(0, 80),
+            calories: Math.max(0, Math.min(5000, meal.calories)),
+            protein: meal.protein != null ? Math.max(0, meal.protein) : undefined,
+            carbs: meal.carbs != null ? Math.max(0, meal.carbs) : undefined,
+            fat: meal.fat != null ? Math.max(0, meal.fat) : undefined,
+          }
+          if (!entry.name) return
+          if (idx >= 0) {
+            const log = d.healthLogs[idx]!
+            log.quickMeals = [...(log.quickMeals ?? []), entry]
+          } else {
+            d.healthLogs.unshift({
+              id: newId(),
+              date,
+              quickMeals: [entry],
+            })
+          }
+        }),
+      removeQuickMeal: (date, mealId) =>
+        mutate((d) => {
+          const log = d.healthLogs.find((l) => l.date === date)
+          if (!log?.quickMeals?.length) return
+          log.quickMeals = log.quickMeals.filter((m) => m.id !== mealId)
+          if (log.quickMeals.length === 0) delete log.quickMeals
+        }),
+      upsertSupplement: (supplement) =>
+        mutate((d) => {
+          if (!d.supplements) d.supplements = []
+          const name = supplement.name.trim().slice(0, 80)
+          const dose = supplement.dose.trim().slice(0, 40)
+          if (!name || !dose) return
+          if (supplement.id) {
+            const idx = d.supplements.findIndex((s) => s.id === supplement.id)
+            if (idx >= 0) {
+              d.supplements[idx] = {
+                id: supplement.id,
+                name,
+                dose,
+                kind: supplement.kind ?? d.supplements[idx]!.kind,
+                schedule: supplement.schedule ?? d.supplements[idx]!.schedule,
+              }
+              return
+            }
+          }
+          d.supplements.push({
+            id: supplement.id ?? newId(),
+            name,
+            dose,
+            kind: supplement.kind ?? 'other',
+            schedule: supplement.schedule ?? 'morning',
+          })
+        }),
+      deleteSupplement: (id) =>
+        mutate((d) => {
+          if (!d.supplements) return
+          d.supplements = d.supplements.filter((s) => s.id !== id)
+          if (d.supplements.length === 0) delete d.supplements
+          if (d.supplementDayLogs) {
+            d.supplementDayLogs = d.supplementDayLogs
+              .map((row) => ({
+                ...row,
+                takenSupplementIds: row.takenSupplementIds.filter((tid) => tid !== id),
+              }))
+              .filter((row) => row.takenSupplementIds.length > 0)
+            if (d.supplementDayLogs.length === 0) delete d.supplementDayLogs
+          }
+        }),
+      toggleSupplementTaken: (date, supplementId) =>
+        mutate((d) => {
+          if (!d.supplementDayLogs) d.supplementDayLogs = []
+          const idx = d.supplementDayLogs.findIndex((row) => row.date === date)
+          const row =
+            idx >= 0
+              ? { ...d.supplementDayLogs[idx]! }
+              : { date, takenSupplementIds: [] as string[] }
+          const taken = new Set(row.takenSupplementIds)
+          if (taken.has(supplementId)) taken.delete(supplementId)
+          else taken.add(supplementId)
+          row.takenSupplementIds = [...taken]
+          if (row.takenSupplementIds.length === 0) {
+            if (idx >= 0) d.supplementDayLogs.splice(idx, 1)
+            if (d.supplementDayLogs.length === 0) delete d.supplementDayLogs
+          } else if (idx >= 0) {
+            d.supplementDayLogs[idx] = row
+          } else {
+            d.supplementDayLogs.unshift(row)
+          }
+        }),
     }),
     [data, ready, loadError, retryLoad, flash, showFlash, showFlashUndo, clearFlash, mutate],
   )
