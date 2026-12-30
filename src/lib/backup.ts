@@ -1,7 +1,7 @@
 import { normalizeAppData } from './migrate'
 import type { AppData } from './types'
 
-export const BACKUP_SCHEMA_VERSION = 3 as const
+export const BACKUP_SCHEMA_VERSION = 4 as const
 
 export interface FitnessBackup {
   schemaVersion: typeof BACKUP_SCHEMA_VERSION
@@ -45,8 +45,8 @@ export function parseBackupJson(raw: string): { ok: true; backup: FitnessBackup;
   }
   const obj = parsed as Record<string, unknown>
   const version = obj.schemaVersion
-  if (version !== 2 && version !== 3) {
-    return { ok: false, error: 'Versión de copia no compatible (se espera 2 o 3).' }
+  if (version !== 2 && version !== 3 && version !== 4) {
+    return { ok: false, error: 'Versión de copia no compatible (se espera 2, 3 o 4).' }
   }
   if (!obj.app || typeof obj.app !== 'object') {
     return { ok: false, error: 'Falta el bloque de datos de la app.' }

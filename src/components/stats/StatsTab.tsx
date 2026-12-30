@@ -97,8 +97,10 @@ export function StatsTab() {
         data?.checkIns ?? [],
         data?.healthLogs ?? [],
         canonicalWeight,
+        data?.userProfile,
+        data?.routinePrefs,
       ),
-    [data?.sessions, data?.exercises, data?.checkIns, data?.healthLogs, canonicalWeight],
+    [data?.sessions, data?.exercises, data?.checkIns, data?.healthLogs, canonicalWeight, data?.userProfile, data?.routinePrefs],
   )
 
   if (!data) return null

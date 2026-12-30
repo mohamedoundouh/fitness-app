@@ -38,8 +38,9 @@ export function SessionDetail({ session, exercises, onBack, onOpenCatalog, initi
 
   const checkIn = data?.checkIns?.find((c) => c.date === session.date)
   const advice = useMemo(
-    () => sessionAdvice(session, exercises, checkIn),
-    [session, exercises, checkIn],
+    () =>
+      sessionAdvice(session, exercises, checkIn, data?.userProfile, data?.routinePrefs),
+    [session, exercises, checkIn, data?.userProfile, data?.routinePrefs],
   )
 
   const openPicker = (group?: string) => {

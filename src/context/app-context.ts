@@ -1,11 +1,14 @@
 ﻿import { createContext } from 'react'
 import type { FlashTone } from '../components/FlashMessage'
+import type { RoutineDayPlan } from '../lib/routineEngine'
 import type {
   AppData,
   DailyCheckIn,
   Exercise,
   HealthLog,
   HealthProfile,
+  RoutinePrefs,
+  UserProfile,
   WorkoutSet,
 } from '../lib/types'
 
@@ -43,6 +46,18 @@ export interface AppContextValue {
   patchCheckIn: (date: string, patch: Partial<Omit<DailyCheckIn, 'id' | 'date'>>) => void
   deleteCheckIn: (id: string) => void
   updateSessionRpe: (sessionId: string, rpe: number | undefined) => void
+  updateUserProfile: (patch: Partial<UserProfile>) => void
+  completeOnboarding: (payload: {
+    displayName: string
+    goal: UserProfile['goal']
+    experience: UserProfile['experience']
+    daysPerWeek: number
+    avoidPatterns?: UserProfile['avoidPatterns']
+    pinSalt?: string
+    pinHash?: string
+  }) => void
+  updateRoutinePrefs: (prefs: RoutinePrefs) => void
+  startRoutineDay: (date: string, day: RoutineDayPlan) => string
   replaceAppData: (next: AppData) => void
 }
 

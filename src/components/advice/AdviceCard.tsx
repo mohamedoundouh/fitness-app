@@ -1,6 +1,8 @@
-﻿import { useMemo, useState } from 'react'
+﻿import { AnimatePresence, motion } from 'framer-motion'
+import { useMemo, useState, type ReactNode } from 'react'
 import { weekWindowLabel, type AdviceItem } from '../../lib/advice'
 import { filterSilencedAdvice, silenceAdviceForToday } from '../../lib/advicePrefs'
+import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { Button, Card } from '../ui'
 
 const KIND_LABEL: Record<AdviceItem['kind'], string> = {
@@ -20,26 +22,50 @@ export function AdviceList({
 }) {
   const [silenceNonce, setSilenceNonce] = useState(0)
   const visible = useMemo(() => filterSilencedAdvice(items), [items, silenceNonce])
+  const reduced = useReducedMotion()
   if (visible.length === 0) return null
   const hasWeek = visible.some((i) => i.kind === 'week')
   return (
     <div className="space-y-2">
       {hasWeek ? <p className="text-xs text-slate-500">{weekWindowLabel()}</p> : null}
       <ul className="space-y-2">
-        {visible.map((item) => (
-          <li key={item.id}>
-            <AdviceCard
-              item={item}
-              onAction={onAction}
-              onSilence={() => {
-                silenceAdviceForToday(item.id)
-                setSilenceNonce((n) => n + 1)
-              }}
-            />
-          </li>
-        ))}
+        <AnimatePresence initial={false}>
+          {visible.map((item) => (
+            <motion.li
+              key={item.id}
+              layout={!reduced}
+              initial={reduced ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, marginBottom: 0 }}
+              transition={{ duration: reduced ? 0.12 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <AdviceCard
+                item={item}
+                onAction={onAction}
+                onSilence={() => {
+                  silenceAdviceForToday(item.id)
+                  setSilenceNonce((n) => n + 1)
+                }}
+              />
+            </motion.li>
+          ))}
+        </AnimatePresence>
       </ul>
     </div>
+  )
+}
+
+function CtaPulse({ children, pulse }: { children: ReactNode; pulse: boolean }) {
+  const reduced = useReducedMotion()
+  if (!pulse || reduced) return <>{children}</>
+  return (
+    <motion.div
+      initial={{ scale: 1 }}
+      animate={{ scale: [1, 1.02, 1] }}
+      transition={{ duration: 0.3, ease: 'easeOut' }}
+    >
+      {children}
+    </motion.div>
   )
 }
 
@@ -60,7 +86,7 @@ export function AdviceCard({
         </span>
         <button
           type="button"
-          className="text-[11px] font-medium text-slate-500 underline-offset-2 hover:text-slate-300 hover:underline"
+          className="text-[11px] font-medium text-slate-500 underline-offset-2 hover:text-slate-300 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           onClick={() => onSilence?.()}
         >
           Silenciar hoy
@@ -69,13 +95,15 @@ export function AdviceCard({
       <p className="font-semibold text-slate-100">{item.title}</p>
       <p className="text-sm leading-relaxed text-slate-400">{item.body}</p>
       {item.action && onAction ? (
-        <Button
-          variant="secondary"
-          className="w-full text-sm"
-          onClick={() => onAction(item)}
-        >
-          {item.action.label}
-        </Button>
+        <CtaPulse pulse={Boolean(item.action)}>
+          <Button
+            variant="secondary"
+            className="w-full text-sm"
+            onClick={() => onAction(item)}
+          >
+            {item.action.label}
+          </Button>
+        </CtaPulse>
       ) : null}
       <p className="text-[11px] leading-snug text-slate-500">
         {item.source}. Orientación general, no es consejo médico.

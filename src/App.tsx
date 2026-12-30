@@ -1,4 +1,5 @@
-﻿import { lazy, Suspense, useCallback, useState } from 'react'
+﻿import { AnimatePresence } from 'framer-motion'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AppProvider } from './context/AppContext'
 import { useApp } from './context/useApp'
 import { format, parseISO } from 'date-fns'
@@ -9,8 +10,12 @@ import { GymTab } from './components/gym/GymTab'
 import { SaludTab } from './components/salud/SaludTab'
 import { FlashMessage } from './components/FlashMessage'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { OnboardingFlow } from './components/onboarding/OnboardingFlow'
+import { PinGate } from './components/onboarding/PinGate'
+import { TabPanel } from './components/motion/MotionPrimitives'
 import { ErrorState, LoadingScreen } from './components/ui'
 import { useKeyboardInset } from './hooks/useKeyboardInset'
+import { isPinConfigured } from './lib/profilePin'
 
 const StatsTab = lazy(() => import('./components/stats/StatsTab').then((m) => ({ default: m.StatsTab })))
 
@@ -30,8 +35,11 @@ function Shell() {
   const [tab, setTab] = useState<TabId>('gym')
   const [sessionOpen, setSessionOpen] = useState(false)
   const [sessionDate, setSessionDate] = useState<string | null>(null)
-  const { ready, loadError, retryLoad, flash, clearFlash } = useApp()
+  const [pinUnlocked, setPinUnlocked] = useState(false)
+  const { data, ready, loadError, retryLoad, flash, clearFlash, completeOnboarding } = useApp()
   useKeyboardInset()
+
+  const pinRequired = Boolean(data?.userProfile && isPinConfigured(data.userProfile))
 
   const dismissFlash = useCallback(() => clearFlash(), [clearFlash])
 
@@ -41,6 +49,14 @@ function Shell() {
 
   if (loadError) {
     return <ErrorState title="No se pudieron cargar los datos" description={loadError} onRetry={retryLoad} />
+  }
+
+  if (!data?.userProfile?.onboardingComplete) {
+    return <OnboardingFlow onComplete={(payload) => completeOnboarding(payload)} />
+  }
+
+  if (isPinConfigured(data.userProfile) && !pinUnlocked) {
+    return <PinGate profile={data.userProfile} onUnlock={() => setPinUnlocked(true)} />
   }
 
   return (
@@ -55,20 +71,30 @@ function Shell() {
         subtitle={tab === 'gym' && sessionOpen ? undefined : subtitles[tab]}
         compact={tab === 'gym' && sessionOpen}
       >
-        {tab === 'gym' && (
-          <GymTab
-            onSessionOpen={(open, date) => {
-              setSessionOpen(open)
-              setSessionDate(open && date ? date : null)
-            }}
-          />
-        )}
-        {tab === 'salud' && <SaludTab />}
-        {tab === 'stats' && (
-          <Suspense fallback={<LoadingScreen label="Cargando estadísticas…" />}>
-            <StatsTab />
-          </Suspense>
-        )}
+        <AnimatePresence mode="wait">
+          {tab === 'gym' && (
+            <TabPanel key="gym" tabKey="gym">
+              <GymTab
+                onSessionOpen={(open, date) => {
+                  setSessionOpen(open)
+                  setSessionDate(open && date ? date : null)
+                }}
+              />
+            </TabPanel>
+          )}
+          {tab === 'salud' && (
+            <TabPanel key="salud" tabKey="salud">
+              <SaludTab />
+            </TabPanel>
+          )}
+          {tab === 'stats' && (
+            <TabPanel key="stats" tabKey="stats">
+              <Suspense fallback={<LoadingScreen label="Cargando estadísticas…" />}>
+                <StatsTab />
+              </Suspense>
+            </TabPanel>
+          )}
+        </AnimatePresence>
       </Layout>
       <BottomNav
         active={tab}

@@ -8,7 +8,9 @@
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react'
+import { motion } from 'framer-motion'
 import { Loader2, X } from 'lucide-react'
+import { useReducedMotion } from '../hooks/useReducedMotion'
 import { cn } from '../lib/cn'
 import { parseLocaleNumber, roundTo } from '../lib/numbers'
 
@@ -299,6 +301,7 @@ export function Sheet({
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const startY = useRef<number | null>(null)
+  const reduced = useReducedMotion()
 
   useEffect(() => {
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -337,18 +340,25 @@ export function Sheet({
   }, [onClose])
 
   return (
-    <div
+    <motion.div
       className="fixed inset-0 flex items-end justify-center bg-black/65 p-0 sm:items-center sm:p-4"
       style={{ zIndex: layer }}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
+      initial={reduced ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div
+      <motion.div
         ref={panelRef}
+        initial={reduced ? false : { y: 48, opacity: 0.98 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         className={cn(
           'flex w-full max-w-lg flex-col overflow-hidden border border-slate-700 bg-surface-elevated shadow-2xl sm:rounded-radius-lg',
           size === 'tall' ? 'max-h-[min(92dvh,720px)] min-h-[60dvh] rounded-t-radius-lg' : 'rounded-radius-lg',
@@ -379,7 +389,7 @@ export function Sheet({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {children}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }

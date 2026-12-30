@@ -1,7 +1,10 @@
-﻿import { endOfWeek, format, isWithinInterval, parseISO, startOfWeek } from 'date-fns'
+﻿import { differenceInHours, endOfWeek, format, isWithinInterval, parseISO, startOfWeek } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { exerciseStem, isIsolationStem } from './adviceStems'
 import { muscleGroupLabel } from './format'
-import type { DailyCheckIn, Exercise, GymSession, HealthLog } from './types'
+import { templateById, todayRoutineDay } from './routineEngine'
+import { effectiveSetsForGroup } from './volumeFractions'
+import type { DailyCheckIn, Exercise, GymSession, HealthLog, RoutinePrefs, UserProfile } from './types'
 
 /**
  * Umbrales de orientación (no son objetivos mágicos ni consejo médico).
@@ -40,10 +43,12 @@ import type { DailyCheckIn, Exercise, GymSession, HealthLog } from './types'
  *   la carga o una repetición. No hay un kilo mágico.
  */
 export const THRESHOLDS = {
+  weeklySetsMev: 4,
   weeklySetsStart: 10,
   weeklySetsHigh: 20,
   weeklySetsVeryHigh: 25,
   frequencyUseful: 2,
+  hoursSinceStimulus: 96,
   sleepMinHours: 7,
   proteinGPerKgIssn: 1.4,
   proteinGPerKgHypertrophy: 1.6,
@@ -84,8 +89,8 @@ export const PATTERN_PRIMARY_GROUP: Record<MovementPattern, string> = {
 export type AdviceKind = 'session' | 'week' | 'recovery' | 'nutrition' | 'progress'
 
 export interface AdviceAction {
-  type: 'add-exercise'
-  group: string
+  type: 'add-exercise' | 'open-onboarding' | 'open-routines'
+  group?: string
   label: string
 }
 
@@ -168,23 +173,6 @@ export function muscleWeekStats(
     .sort((a, b) => b.sets - a.sets)
 }
 
-function exerciseStem(name: string): string {
-  const n = name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-  if (/\bpress\b/.test(n) || n.includes('banca') || n.includes('militar')) return 'press'
-  if (n.includes('remo') || n.includes('dominada') || n.includes('jalon') || n.includes('pull')) return 'pull'
-  if (n.includes('curl')) return 'curl'
-  if (n.includes('sentadilla') || n.includes('squat') || n.includes('prensa')) return 'squat'
-  if (n.includes('peso muerto') || n.includes('deadlift')) return 'hinge'
-  if (n.includes('hip thrust') || n.includes('puente')) return 'bridge'
-  if (n.includes('frances') || n.includes('extension') || n.includes('fondos') || n.includes('kick')) return 'isolation'
-  if (n.includes('apertura') || n.includes('crucero') || n.includes('fly')) return 'fly'
-  if (n.includes('plancha') || n.includes('crunch') || n.includes('abdominal')) return 'core'
-  return n.split(/\s+/)[0] ?? n
-}
-
 function groupInSession(session: GymSession, exercises: Exercise[]) {
   const byId = new Map(exercises.map((e) => [e.id, e]))
   const map = new Map<string, { ids: string[]; names: string[]; stems: string[] }>()
@@ -206,10 +194,47 @@ function takeTop(items: AdviceItem[], limit: number): AdviceItem[] {
   return [...items].sort((a, b) => b.priority - a.priority).slice(0, limit)
 }
 
+function hoursSinceGroupStimulus(
+  group: string,
+  sessions: GymSession[],
+  exercises: Exercise[],
+  now = new Date(),
+): number | null {
+  const byId = new Map(exercises.map((e) => [e.id, e]))
+  let last: string | null = null
+  for (const s of sessions) {
+    for (const se of s.exercises) {
+      const ex = byId.get(se.exerciseId)
+      if (!ex || ex.muscleGroup !== group) continue
+      if (se.sets.some((set) => set.reps > 0)) last = s.date
+    }
+  }
+  if (!last) return null
+  try {
+    return differenceInHours(now, parseISO(last))
+  } catch {
+    return null
+  }
+}
+
+function sessionSetCount(session: GymSession): number {
+  return session.exercises.reduce((n, se) => n + se.sets.filter((s) => s.reps > 0).length, 0)
+}
+
+function shouldSuppressPatternWarning(profile?: UserProfile, todayPlan?: ReturnType<typeof todayRoutineDay>): boolean {
+  const split = profile?.preferredSplit
+  if (split && split !== 'auto' && split !== 'custom') return true
+  if (todayPlan?.intent && todayPlan.intent !== 'full') return true
+  return false
+}
+
 export function sessionAdvice(
   session: GymSession,
   exercises: Exercise[],
   checkIn?: DailyCheckIn,
+  userProfile?: UserProfile,
+  routinePrefs?: RoutinePrefs,
+  now = new Date(),
 ): AdviceItem[] {
   const items: AdviceItem[] = []
   const grouped = groupInSession(session, exercises)
@@ -254,10 +279,33 @@ export function sessionAdvice(
     }
   }
 
+  for (const [group, row] of grouped) {
+    if (row.ids.length < 2) continue
+    const stems = row.stems
+    const allIsolation = stems.every((s) => isIsolationStem(s))
+    const hasCompound = stems.some((s) => !isIsolationStem(s))
+    if (allIsolation && !hasCompound) {
+      items.push({
+        id: `session-only-isolation-${group}`,
+        kind: 'session',
+        title: `Mucho aislamiento en ${muscleGroupLabel(group)}`,
+        body: 'Un press o remo (compuesto) antes del aislamiento suele rendir mejor para fuerza e hipertrofia.',
+        source: 'ACSM: multiarticulares antes que aislamiento',
+        priority: 72,
+        action: {
+          type: 'add-exercise',
+          group,
+          label: `Añadir compuesto de ${muscleGroupLabel(group)}`,
+        },
+      })
+    }
+  }
+
   const patterns = new Set(
     [...grouped.keys()].map(patternOf).filter((p) => p !== 'other' && p !== 'core'),
   )
-  if (session.exercises.length >= 2 && patterns.size === 1) {
+  const todayPlan = todayRoutineDay(routinePrefs, now)
+  if (session.exercises.length >= 2 && patterns.size === 1 && !shouldSuppressPatternWarning(userProfile, todayPlan)) {
     const have = [...patterns][0]!
     const missing: MovementPattern = have === 'legs' ? 'push' : have === 'push' ? 'pull' : 'legs'
     const suggestGroup = PATTERN_PRIMARY_GROUP[missing]
@@ -267,13 +315,60 @@ export function sessionAdvice(
       title: `Hoy solo hay ${PATTERN_LABEL[have]}`,
       body: `Si esta sesión es full-body, un ejercicio de ${PATTERN_LABEL[missing]} equilibra el día. Si es un split a propósito, ignora esto.`,
       source: 'ACSM 2011: grupos mayores a lo largo de la semana',
-      priority: 40,
+      priority: 20,
       action: {
         type: 'add-exercise',
         group: suggestGroup,
         label: `Añadir ${muscleGroupLabel(suggestGroup)}`,
       },
     })
+  }
+
+  if (session.rpe != null && session.rpe >= 9 && sessionSetCount(session) > 16) {
+    items.push({
+      id: 'session-rpe-high',
+      kind: 'session',
+      title: `Sesión muy dura (RPE ${session.rpe})`,
+      body: 'Si la calidad bajó al final, la próxima vez baja series o carga. Apunta a RIR ~2 en la última serie útil.',
+      source: 'NASM RIR; autoregulación RPE',
+      priority: 65,
+    })
+  }
+  if (
+    session.rpe != null &&
+    session.rpe <= 6 &&
+    userProfile &&
+    (userProfile.goal === 'hipertrofia' || userProfile.goal === 'fuerza')
+  ) {
+    items.push({
+      id: 'session-rpe-low',
+      kind: 'session',
+      title: 'Sesión cómoda',
+      body: 'Si buscabas progreso, prueba acercarte a RIR 2 en la última serie de los compuestos (sin fallar todas).',
+      source: 'Guías RIR / NASM',
+      priority: 42,
+    })
+  }
+
+  const avoid = userProfile?.avoidPatterns ?? []
+  if (avoid.includes('hinge')) {
+    const byId = new Map(exercises.map((e) => [e.id, e]))
+    const hasHinge = session.exercises.some((se) => exerciseStem(byId.get(se.exerciseId)?.name ?? '') === 'hinge')
+    if (hasHinge) {
+      items.push({
+        id: 'substitute-injury-hinge',
+        kind: 'session',
+        title: 'Evitas bisagra de cadera',
+        body: 'Tienes peso muerto o similar hoy. Prensa o puente de glúteo pueden sustituir sin abandonar piernas.',
+        source: 'Sustitución mismo patrón (tier B)',
+        priority: 88,
+        action: {
+          type: 'add-exercise',
+          group: 'piernas',
+          label: 'Cambiar a pierna alternativa',
+        },
+      })
+    }
   }
 
   const sore = checkIn?.soreGroups ?? []
@@ -307,67 +402,189 @@ export function sessionAdvice(
 export function weekAdvice(
   sessions: GymSession[],
   exercises: Exercise[],
+  userProfile?: UserProfile,
+  routinePrefs?: RoutinePrefs,
   now = new Date(),
 ): AdviceItem[] {
   const week = sessionsInCurrentWeek(sessions, now)
-  if (week.length === 0) return []
-
   const items: AdviceItem[] = []
-  const stats = muscleWeekStats(sessions, exercises, now)
-  const patternsHit = new Set(stats.map((s) => patternOf(s.group)))
 
-  const needed: MovementPattern[] = ['push', 'pull', 'legs']
-  const missing = needed.filter((p) => !patternsHit.has(p))
-  if (missing.length > 0 && week.some((s) => s.exercises.length > 0)) {
-    const first = missing[0]!
-    const group = PATTERN_PRIMARY_GROUP[first]
+  if (!userProfile?.onboardingComplete && sessions.length > 0) {
     items.push({
-      id: `week-gap-${first}`,
+      id: 'profile-no-goal',
       kind: 'week',
-      title: `Esta semana no hay ${PATTERN_LABEL[first]}`,
-      body:
-        missing.length > 1
-          ? `También faltan: ${missing.slice(1).map((p) => PATTERN_LABEL[p]).join(', ')}. Un ejercicio de ${muscleGroupLabel(group)} cierra el hueco más grande. No hace falta copiar una rutina entera.`
-          : `Un movimiento de ${muscleGroupLabel(group)} (u otro de ${PATTERN_LABEL[first]}) completa el patrón. ACSM recomienda trabajar cada grupo mayor a lo largo de la semana, no todos los días.`,
-      source: 'ACSM 2011; Schoenfeld 2019 (repartir volumen ≥2 días ayuda)',
-      priority: 75,
-      action: {
-        type: 'add-exercise',
-        group,
-        label: `Entrenar ${muscleGroupLabel(group)}`,
-      },
+      title: 'Define tu objetivo',
+      body: 'Con hipertrofia, fuerza o salud cambian las series útiles y la rutina sugerida.',
+      source: 'Perfil local + ACSM',
+      priority: 92,
+      action: { type: 'open-onboarding', label: 'Completar perfil' },
     })
   }
 
-  for (const row of stats) {
-    if (row.sets >= THRESHOLDS.weeklySetsVeryHigh) {
+  if (week.length === 0) {
+    if (userProfile?.onboardingComplete && userProfile.daysPerWeek) {
+      const tpl = routinePrefs ? templateById(routinePrefs.templateId) : null
       items.push({
-        id: `week-high-${row.group}`,
+        id: 'template-suggest',
         kind: 'week',
-        title: `${muscleGroupLabel(row.group)}: ${row.sets} series esta semana`,
-        body: `Está por encima del rango habitual (~${THRESHOLDS.weeklySetsStart}–${THRESHOLDS.weeklySetsHigh}). Más no siempre es más. Recupera o reparte.`,
-        source: 'Schoenfeld 2017–18: 10–20 es un rango práctico, no un techo fijo',
-        priority: 60,
+        title: tpl ? `Plantilla ${tpl.label}` : 'Sin entrenos esta semana',
+        body: `Objetivo ${userProfile.goal}, ${userProfile.daysPerWeek} días: abre Rutinas para ver la estructura.`,
+        source: 'Producto; adherencia semanal',
+        priority: 82,
+        action: { type: 'open-routines', label: 'Ver plantilla' },
       })
-    } else if (row.sets > 0 && row.sets < THRESHOLDS.weeklySetsStart && row.days === 1) {
+    }
+    return takeTop(items, 2)
+  }
+
+  const stats = muscleWeekStats(sessions, exercises, now)
+  const patternsHit = new Set(stats.map((s) => patternOf(s.group)))
+  const useFractional = userProfile?.goal === 'hipertrofia' || userProfile?.goal === 'perdida_grasa'
+
+  const legPrimary =
+    (stats.find((s) => s.group === 'piernas')?.sets ?? 0) + (stats.find((s) => s.group === 'glúteos')?.sets ?? 0)
+  if (legPrimary < THRESHOLDS.weeklySetsMev && week.some((s) => s.exercises.length > 0)) {
+    items.push({
+      id: 'week-gap-legs',
+      kind: 'week',
+      title: 'Poca pierna esta semana',
+      body: 'Sentadilla, prensa o bisagra (peso muerto) suman estímulo de tren inferior.',
+      source: 'ACSM grupos mayores',
+      priority: 76,
+      action: { type: 'add-exercise', group: 'piernas', label: 'Entrenar piernas' },
+    })
+  }
+
+  const needed: MovementPattern[] = ['push', 'pull', 'legs']
+  const missing = needed.filter((p) => !patternsHit.has(p))
+  for (const pattern of missing) {
+    const group = PATTERN_PRIMARY_GROUP[pattern]
+    const prio = pattern === 'pull' ? 74 : pattern === 'push' ? 75 : 76
+    if (!week.some((s) => s.exercises.length > 0)) continue
+    items.push({
+      id: `week-gap-${pattern}`,
+      kind: 'week',
+      title:
+        pattern === 'pull'
+          ? 'Esta semana falta jalón'
+          : `Esta semana no hay ${PATTERN_LABEL[pattern]}`,
+      body:
+        pattern === 'pull'
+          ? 'Remo, dominadas o jalón cubren espalda y equilibran empujes.'
+          : `Un movimiento de ${muscleGroupLabel(group)} completa el patrón.`,
+      source: 'ACSM 2011; Schoenfeld 2019',
+      priority: prio,
+      action: { type: 'add-exercise', group, label: `Entrenar ${muscleGroupLabel(group)}` },
+    })
+  }
+
+  const majorGroups = ['pecho', 'espalda', 'piernas', 'hombros'] as const
+  for (const group of majorGroups) {
+    const row = stats.find((s) => s.group === group)
+    const primary = row?.sets ?? 0
+    const fractional = useFractional
+      ? effectiveSetsForGroup(week, exercises, group, true).fractional
+      : 0
+    const total = primary + fractional
+    if (userProfile?.goal === 'salud' && primary === 0) {
+      items.push({
+        id: `week-low-${group}-health`,
+        kind: 'week',
+        title: `Falta ${muscleGroupLabel(group)}`,
+        body: 'Para salud, trabaja todos los grupos mayores al menos 2 días/semana (1–2 series basta).',
+        source: 'ACSM / HGIC salud',
+        priority: 70,
+        action: { type: 'add-exercise', group, label: `Añadir ${muscleGroupLabel(group)}` },
+      })
+    }
+
+    if (row && row.sets >= THRESHOLDS.weeklySetsVeryHigh) {
+      const fat = userProfile?.goal === 'perdida_grasa'
+      items.push({
+        id: `week-high-${group}`,
+        kind: 'week',
+        title: `${muscleGroupLabel(group)}: ${row.sets} series esta semana`,
+        body: fat
+          ? 'En déficit, muchas series pueden costar recuperar; prioriza calidad e intensidad (RIR 1–2).'
+          : `Por encima del rango habitual (~${THRESHOLDS.weeklySetsStart}–${THRESHOLDS.weeklySetsHigh}). Más no siempre es más.`,
+        source: 'Schoenfeld 2017–18; recomposición ISSN 2026',
+        priority: fat ? 62 : 60,
+      })
+    } else if (row && row.sets > 0 && row.sets < THRESHOLDS.weeklySetsStart && row.days === 1) {
       items.push({
         id: `week-low-${row.group}`,
         kind: 'week',
         title: `${muscleGroupLabel(row.group)}: ${row.sets} series en un solo día`,
-        body: `Un segundo estímulo esta semana suele facilitar llegar al rango útil (~${THRESHOLDS.weeklySetsStart}–${THRESHOLDS.weeklySetsHigh} series) sin alargar tanto la sesión de hoy.`,
-        source: 'Schoenfeld 2017; ACSM 2–3 d/semana por grupo mayor',
+        body: `Un segundo estímulo facilita el rango útil (~${THRESHOLDS.weeklySetsStart}–${THRESHOLDS.weeklySetsHigh} series).${
+          fractional > 0
+            ? ` (+${fractional.toLocaleString('es-ES', { maximumFractionDigits: 1 })} indirectas esta semana)`
+            : ''
+        }`,
+        source: 'Schoenfeld 2017; series fraccionales opcionales',
         priority: 50,
+      })
+    }
+
+    if (
+      row &&
+      row.sets >= THRESHOLDS.weeklySetsStart &&
+      row.days === 1 &&
+      userProfile?.goal !== 'fuerza'
+    ) {
+      items.push({
+        id: `week-freq-${group}`,
+        kind: 'week',
+        title: `${muscleGroupLabel(group)}: muchas series en un solo día`,
+        body: 'Repartir en 2 sesiones suele mejorar la calidad de las repeticiones.',
+        source: 'ACSM 2–3 d/grupo mayor',
+        priority: 55,
+      })
+    }
+
+    const hours = hoursSinceGroupStimulus(group, sessions, exercises, now)
+    if (
+      hours != null &&
+      hours > THRESHOLDS.hoursSinceStimulus &&
+      (userProfile?.daysPerWeek ?? 0) >= 3 &&
+      total < THRESHOLDS.weeklySetsHigh
+    ) {
+      items.push({
+        id: `week-since-${group}`,
+        kind: 'week',
+        title: `Llevas >3 días sin ${muscleGroupLabel(group)}`,
+        body: 'Si buscas 2×/sem, encaja una sesión corta (2–4 series).',
+        source: 'Recuperación 48–72 h',
+        priority: 48,
+        action: { type: 'add-exercise', group, label: `Estímulo rápido ${muscleGroupLabel(group)}` },
       })
     }
   }
 
-  return takeTop(items, 2)
+  const planned = todayRoutineDay(routinePrefs, now)
+  if (planned && userProfile?.onboardingComplete) {
+    const today = isoDate(now)
+    const todaySession = sessions.find((s) => s.date === today)
+    if (!todaySession || todaySession.exercises.length === 0) {
+      items.push({
+        id: 'routine-today',
+        kind: 'session',
+        title: `Rutina de hoy: ${planned.title}`,
+        body: `${planned.subtitle}. Abre el día desde Rutinas para cargar ejercicios sugeridos.`,
+        source: 'Plan semanal local',
+        priority: 78,
+        action: { type: 'open-routines', label: 'Abrir rutina' },
+      })
+    }
+  }
+
+  return takeTop(items, 4)
 }
 
 export function recoveryAdvice(
   checkIns: DailyCheckIn[],
   healthLogs: HealthLog[],
   weightKg?: number,
+  userProfile?: UserProfile,
 ): AdviceItem[] {
   const items: AdviceItem[] = []
   const recentSleep = [...checkIns]
@@ -383,7 +600,7 @@ export function recoveryAdvice(
         title: `Sueño medio: ${avg.toLocaleString('es-ES', { maximumFractionDigits: 1 })} h`,
         body: `Mayo Clinic sitúa el mínimo de adultos en ${THRESHOLDS.sleepMinHours} h. Dormir poco empeora recuperación y rendimiento; no sustituye series extra.`,
         source: 'Mayo Clinic; NSCA 7–9 h con entrenamiento intenso',
-        priority: 65,
+        priority: userProfile?.goal === 'perdida_grasa' ? 70 : 65,
       })
     }
   }
@@ -396,13 +613,16 @@ export function recoveryAdvice(
     const avgP = recentProt.reduce((n, l) => n + (l.protein ?? 0), 0) / recentProt.length
     const gKg = avgP / weightKg
     if (gKg < THRESHOLDS.proteinGPerKgIssn) {
+      const high = userProfile?.goal === 'perdida_grasa' || userProfile?.goal === 'hipertrofia'
       items.push({
         id: 'protein-low',
         kind: 'nutrition',
         title: `Proteína ~${gKg.toLocaleString('es-ES', { maximumFractionDigits: 1 })} g/kg`,
-        body: `ISSN sitúa un rango útil en ${THRESHOLDS.proteinGPerKgIssn}–2,0 g/kg si entrenas (hacia ${THRESHOLDS.proteinGPerKgHypertrophy}–2,2 g/kg si buscas ganar músculo). Es orientación, no una dieta.`,
+        body: high
+          ? `En déficit o hipertrofia suele ayudar acercarte a ${THRESHOLDS.proteinGPerKgHypertrophy}–2,2 g/kg (ISSN 2026).`
+          : `ISSN sitúa un rango útil en ${THRESHOLDS.proteinGPerKgIssn}–2,0 g/kg si entrenas.`,
         source: 'ISSN 2017; ISSN 2026',
-        priority: 58,
+        priority: userProfile?.goal === 'perdida_grasa' ? 62 : 58,
       })
     }
   }
@@ -434,7 +654,7 @@ export function progressionAdvice(sessions: GymSession[], exercises: Exercise[])
         id: `progress-stall-${exerciseId}`,
         kind: 'progress',
         title: `${ex.name}: misma carga las últimas veces`,
-        body: `${last.topReps} reps × ${String(last.topKg).replace('.', ',')} kg. Si las series salieron completas, prueba un poco más de peso o una repetición extra. No hay un salto mágico.`,
+        body: `${last.topReps} reps × ${String(last.topKg).replace('.', ',')} kg. Si las series salieron completas, prueba un poco más de peso o una repetición extra. O sustituye por un ejercicio del mismo patrón (tier A).`,
         source: 'ACSM / NSCA: sobrecarga progresiva',
         priority: 45,
       })
@@ -471,6 +691,8 @@ export function gymHomeAdvice(
   sessions: GymSession[],
   exercises: Exercise[],
   checkIns: DailyCheckIn[],
+  userProfile?: UserProfile,
+  routinePrefs?: RoutinePrefs,
   now = new Date(),
 ): AdviceItem[] {
   const today = checkIns.find((c) => c.date === isoDate(now))
@@ -487,7 +709,7 @@ export function gymHomeAdvice(
       priority: 95,
     })
   }
-  items.push(...weekAdvice(sessions, exercises, now))
+  items.push(...weekAdvice(sessions, exercises, userProfile, routinePrefs, now))
   items.push(...progressionAdvice(sessions, exercises))
   return takeTop(items, 3)
 }
@@ -498,14 +720,16 @@ export function statsAdvice(
   checkIns: DailyCheckIn[],
   healthLogs: HealthLog[],
   weightKg?: number,
+  userProfile?: UserProfile,
+  routinePrefs?: RoutinePrefs,
 ): AdviceItem[] {
   return takeTop(
     [
-      ...weekAdvice(sessions, exercises),
-      ...recoveryAdvice(checkIns, healthLogs, weightKg),
+      ...weekAdvice(sessions, exercises, userProfile, routinePrefs),
+      ...recoveryAdvice(checkIns, healthLogs, weightKg, userProfile),
       ...progressionAdvice(sessions, exercises),
     ],
-    3,
+    4,
   )
 }
 

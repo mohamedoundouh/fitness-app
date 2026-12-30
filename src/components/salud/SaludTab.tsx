@@ -12,6 +12,7 @@ import { CompactMetric, HeroMetric, OptionalChip, QuestionCard } from '../data-e
 import { AdviceList } from '../advice/AdviceCard'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { DataBackupSection } from '../DataBackupSection'
+import { UserProfileSection } from '../profile/UserProfileSection'
 import { DailyCheckInCard } from './DailyCheckInCard'
 
 type LogDraft = Omit<HealthLog, 'id'>
@@ -55,8 +56,8 @@ export function SaludTab() {
   const history = useMemo(() => mergeHistory(data?.healthLogs ?? [], data?.checkIns ?? []), [data?.healthLogs, data?.checkIns])
   const recovery = useMemo(() => {
     const weight = data ? latestHealthLogWithWeight(data.healthLogs)?.weightKg : undefined
-    return recoveryAdvice(data?.checkIns ?? [], data?.healthLogs ?? [], weight)
-  }, [data?.checkIns, data?.healthLogs])
+    return recoveryAdvice(data?.checkIns ?? [], data?.healthLogs ?? [], weight, data?.userProfile)
+  }, [data?.checkIns, data?.healthLogs, data?.userProfile])
 
   if (!data) return null
 
@@ -166,6 +167,7 @@ export function SaludTab() {
 
   return (
     <div className="space-y-4 pb-4">
+      <UserProfileSection />
       <DailyCheckInCard date={checkInDate} onDateChange={setCheckInDate} />
       <AdviceList items={recovery} />
 
