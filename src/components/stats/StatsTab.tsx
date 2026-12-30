@@ -13,6 +13,8 @@ import {
 } from 'recharts'
 import { useApp } from '../../context/useApp'
 import { muscleWeekStats, statsAdvice } from '../../lib/advice'
+import { navyFromCheckInMeasures } from '../../lib/bodyComposition'
+import { RECOVERY_STATUS_LABEL, latestRecoveryFromCheckIns } from '../../lib/sleepRecovery'
 import { chartPresenceFromCount } from '../../lib/chartPresence'
 import { DataBackupSection } from '../DataBackupSection'
 import { moodHint } from '../../lib/checkin'
@@ -132,6 +134,12 @@ export function StatsTab() {
   const lastWater = latestCheckInWith(data.checkIns ?? [], 'waterMl')
   const lastProt = proteinKg.at(-1)
   const lastSleepPoint = sleep.at(-1)
+  const lastMeasures = latestCheckInWith(data.checkIns ?? [], 'measures')
+  const navy =
+    lastMeasures?.measures != null
+      ? navyFromCheckInMeasures(lastMeasures.measures, data.profile)
+      : { reason: 'missing' as const }
+  const recoverySnap = latestRecoveryFromCheckIns(data.checkIns ?? [])
   const wellnessPartial =
     wellness.length > 0 &&
     wellness.some((w) => [w.mood, w.energy, w.stress].some((x) => x == null) && [w.mood, w.energy, w.stress].some((x) => x != null))
@@ -175,6 +183,20 @@ export function StatsTab() {
           label: 'Proteína',
           value: `${formatChartNumberTick(lastProt.gKg)} g/kg`,
           hint: kpiHintWithDate('último', lastProt.iso),
+        }
+      : null,
+    navy.percent != null
+      ? {
+          label: 'Grasa Navy',
+          value: `${navy.percent}%`,
+          hint: kpiHintWithDate('medidas', lastMeasures?.date),
+        }
+      : null,
+    recoverySnap.status !== 'unknown'
+      ? {
+          label: 'Recuperación',
+          value: RECOVERY_STATUS_LABEL[recoverySnap.status],
+          hint: recoverySnap.score != null ? `${recoverySnap.score}/100` : 'check-in',
         }
       : null,
   ].filter((x): x is { label: string; value: string; hint: string } => x != null)

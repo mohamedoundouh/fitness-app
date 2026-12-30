@@ -1,7 +1,13 @@
 ﻿import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
+import { navyFromCheckInMeasures } from '../../lib/bodyComposition'
 import { recoveryAdvice } from '../../lib/advice'
+import {
+  RECOVERY_STATUS_LABEL,
+  latestRecoveryFromCheckIns,
+  recoveryFromCheckIn,
+} from '../../lib/sleepRecovery'
 import { checkInSummary, moodHint, formatWaterShort } from '../../lib/checkin'
 import {
   kpiHintWithDate,
@@ -20,6 +26,7 @@ import { AdviceList } from '../advice/AdviceCard'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { DataBackupSection } from '../DataBackupSection'
 import { UserProfileSection } from '../profile/UserProfileSection'
+import { BreathingExercise } from './BreathingExercise'
 import { DailyCheckInCard } from './DailyCheckInCard'
 
 type LogDraft = Omit<HealthLog, 'id'>
@@ -32,6 +39,8 @@ const emptyForm = (): LogDraft => ({
   protein: undefined,
   carbs: undefined,
   fat: undefined,
+  restingHeartRateBpm: undefined,
+  hrvMs: undefined,
 })
 
 function fromLog(log: HealthLog): LogDraft {
@@ -43,11 +52,14 @@ function fromLog(log: HealthLog): LogDraft {
     protein: log.protein,
     carbs: log.carbs,
     fat: log.fat,
+    restingHeartRateBpm: log.restingHeartRateBpm,
+    hrvMs: log.hrvMs,
   }
 }
 
 export function SaludTab() {
-  const { data, updateProfile, upsertHealthLog, deleteHealthLog, deleteCheckIn, showFlash } = useApp()
+  const { data, updateProfile, upsertHealthLog, deleteHealthLog, deleteCheckIn, showFlash, patchCheckIn } =
+    useApp()
   const [checkInDate, setCheckInDate] = useState(todayIso())
   const [form, setForm] = useState<LogDraft | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -58,6 +70,7 @@ export function SaludTab() {
   const [showMacros, setShowMacros] = useState(false)
   const [showDate, setShowDate] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
+  const [showVitals, setShowVitals] = useState(false)
   const [heightDraft, setHeightDraft] = useState<number | undefined>(undefined)
 
   const history = useMemo(() => mergeHistory(data?.healthLogs ?? [], data?.checkIns ?? []), [data?.healthLogs, data?.checkIns])
@@ -78,6 +91,14 @@ export function SaludTab() {
     const lastWater = latestCheckInWith(data.checkIns ?? [], 'waterMl')
     const lastSleep = latestCheckInWith(data.checkIns ?? [], 'sleepHours')
     const lastBodyFat = latestHealthLogWith(data.healthLogs, 'bodyFat')
+    const measuresRow = latestCheckInWith(data.checkIns ?? [], 'measures')
+    const navy =
+      measuresRow?.measures != null
+        ? navyFromCheckInMeasures(measuresRow.measures, data.profile)
+        : { reason: 'missing' as const }
+    const todayCheckIn = data.checkIns?.find((c) => c.date === todayIso())
+    const recoveryToday = recoveryFromCheckIn(todayCheckIn)
+    const recoveryGlobal = latestRecoveryFromCheckIns(data.checkIns ?? [])
 
     return [
       lastWeight?.weightKg != null
@@ -119,6 +140,29 @@ export function SaludTab() {
             hint: kpiHintWithDate('último', lastBodyFat.date),
           }
         : null,
+      navy.percent != null
+        ? {
+            label: 'Grasa Navy',
+            value: `${navy.percent}%`,
+            hint: kpiHintWithDate('medidas', measuresRow?.date),
+          }
+        : null,
+      recoveryToday.status !== 'unknown'
+        ? {
+            label: 'Recuperación',
+            value: RECOVERY_STATUS_LABEL[recoveryToday.status],
+            hint:
+              recoveryToday.score != null
+                ? `hoy · ${recoveryToday.score}/100`
+                : RECOVERY_STATUS_LABEL[recoveryGlobal.status],
+          }
+        : recoveryGlobal.status !== 'unknown'
+          ? {
+              label: 'Recuperación',
+              value: RECOVERY_STATUS_LABEL[recoveryGlobal.status],
+              hint: recoveryGlobal.score != null ? `${recoveryGlobal.score}/100` : 'último check-in',
+            }
+          : null,
     ].filter((x): x is { label: string; value: string; hint: string } => x != null)
   }, [data])
 
@@ -126,6 +170,7 @@ export function SaludTab() {
 
   const todayLog = data.healthLogs.find((l) => l.date === todayIso())
   const draft = form ?? (todayLog ? fromLog(todayLog) : emptyForm())
+  const vitalsOn = showVitals || draft.restingHeartRateBpm != null || draft.hrvMs != null
   const fatOn = showFat || draft.bodyFat != null
   const calsOn = showCals || draft.calories != null
   const macrosOn = showMacros || draft.protein != null || draft.carbs != null || draft.fat != null
@@ -171,7 +216,9 @@ export function SaludTab() {
       current.calories != null ||
       current.protein != null ||
       current.carbs != null ||
-      current.fat != null
+      current.fat != null ||
+      current.restingHeartRateBpm != null ||
+      current.hrvMs != null
     if (!hasAny) return 'Anota al menos el peso, o añade un dato extra.'
     if (current.weightKg != null && (current.weightKg < 20 || current.weightKg > 400)) {
       return 'El peso debe estar entre 20 y 400 kg.'
@@ -210,6 +257,8 @@ export function SaludTab() {
       protein: macrosOn ? current.protein : undefined,
       carbs: macrosOn ? current.carbs : undefined,
       fat: macrosOn ? current.fat : undefined,
+      restingHeartRateBpm: vitalsOn ? current.restingHeartRateBpm : undefined,
+      hrvMs: vitalsOn ? current.hrvMs : undefined,
     })
     showFlash(editingId || todayLog ? 'Registro actualizado' : 'Peso guardado')
     resetForm()
@@ -233,6 +282,18 @@ export function SaludTab() {
       <UserProfileSection />
       {saludKpis.length > 0 ? <KpiStrip items={saludKpis} /> : null}
       <DailyCheckInCard date={checkInDate} onDateChange={setCheckInDate} />
+      <BreathingExercise
+        onCompleteMinutes={(minutes) => {
+          const existing = data.checkIns?.find((c) => c.date === checkInDate)
+          patchCheckIn(checkInDate, {
+            habits: {
+              ...existing?.habits,
+              breathingMinutes: Math.max(existing?.habits?.breathingMinutes ?? 0, minutes) || minutes,
+            },
+          })
+          showFlash(`${minutes} min de respiración guardados`)
+        }}
+      />
       <AdviceList items={recovery} />
 
       <QuestionCard
@@ -285,6 +346,19 @@ export function SaludTab() {
                 )
               }}
             />
+            <OptionalChip
+              label="FC / HRV"
+              active={vitalsOn}
+              onClick={() => {
+                const next = !vitalsOn
+                setShowVitals(next)
+                setForm({
+                  ...draft,
+                  restingHeartRateBpm: next ? draft.restingHeartRateBpm : undefined,
+                  hrvMs: next ? draft.hrvMs : undefined,
+                })
+              }}
+            />
             <OptionalChip label="Otra fecha" active={showDate} onClick={() => setShowDate((v) => !v)} />
           </div>
         </div>
@@ -313,6 +387,31 @@ export function SaludTab() {
             value={draft.calories}
             onValueChange={(v) => setForm({ ...draft, calories: v })}
           />
+        ) : null}
+
+        {vitalsOn ? (
+          <div className="grid grid-cols-2 gap-2">
+            <CompactMetric
+              id="log-rhr"
+              label="FC reposo"
+              unit="lpm"
+              mode="numeric"
+              min={35}
+              max={120}
+              value={draft.restingHeartRateBpm}
+              onValueChange={(v) => setForm({ ...draft, restingHeartRateBpm: v })}
+            />
+            <CompactMetric
+              id="log-hrv"
+              label="HRV"
+              unit="ms"
+              mode="numeric"
+              min={5}
+              max={250}
+              value={draft.hrvMs}
+              onValueChange={(v) => setForm({ ...draft, hrvMs: v })}
+            />
+          </div>
         ) : null}
 
         {macrosOn ? (

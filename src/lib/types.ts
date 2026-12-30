@@ -71,20 +71,33 @@ export interface BodyMeasures {
   thighCm?: number
 }
 
+export interface DailyHabits {
+  breathingMinutes?: number
+  meditationMinutes?: number
+  customDone?: boolean
+}
+
 export interface DailyCheckIn {
   id: string
   date: string
   mood?: Scale5
   sleepHours?: number
+  /** Horas en cama (para eficiencia de sueño vs sleepHours). */
+  sleepInBedHours?: number
   sleepQuality?: Scale5
   steps?: number
   activityLevel?: ActivityLevel
   waterMl?: number
   energy?: Scale5
   stress?: Scale5
+  /** FC en reposo opcional del día (lpm). */
+  restingHeartRateBpm?: number
+  /** HRV diario opcional (ms). */
+  hrvMs?: number
   measures?: BodyMeasures
   soreGroups?: string[]
   restDay?: boolean
+  habits?: DailyHabits
 }
 
 export type MetabolicSex = 'male' | 'female'
@@ -121,6 +134,8 @@ export interface UserProfile {
   restingHeartRateBpm?: number
   /** Karvonen: frecuencia máxima estimada o medida (lpm). */
   maxHeartRateBpm?: number
+  /** Etiqueta del hábito personalizado en check-in diario. */
+  customHabitLabel?: string
   onboardingComplete: boolean
   pinSalt?: string
   pinHash?: string
@@ -177,6 +192,8 @@ export interface HealthLog {
   protein?: number
   carbs?: number
   fat?: number
+  restingHeartRateBpm?: number
+  hrvMs?: number
   /** Comidas rápidas del día; se suman a los macros del registro en Nutrición. */
   quickMeals?: QuickMeal[]
 }

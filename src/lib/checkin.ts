@@ -80,6 +80,10 @@ export function hasCheckInValues(c: Partial<DailyCheckIn>): boolean {
   if (c.restDay === true) return true
   if (c.soreGroups && c.soreGroups.length > 0) return true
   if (c.measures && Object.values(c.measures).some((v) => v != null)) return true
+  if (c.sleepInBedHours != null) return true
+  if (c.restingHeartRateBpm != null) return true
+  if (c.hrvMs != null) return true
+  if (c.habits && Object.values(c.habits).some((v) => v != null)) return true
   return false
 }
 
@@ -103,6 +107,9 @@ export function checkInSummary(c: DailyCheckIn): string {
   const mood = moodHint(c.mood)
   if (mood) parts.push(mood)
   if (c.sleepHours != null) parts.push(`${formatHours(c.sleepHours)} h sueño`)
+  if (c.hrvMs != null) parts.push(`HRV ${c.hrvMs} ms`)
+  if (c.habits?.breathingMinutes) parts.push(`${c.habits.breathingMinutes} min respiración`)
+  if (c.habits?.meditationMinutes) parts.push(`${c.habits.meditationMinutes} min meditación`)
   if (c.energy != null) parts.push(`energía ${c.energy}/5`)
   if (c.stress != null) parts.push(`estrés ${c.stress}/5`)
   if (c.waterMl != null) parts.push(formatWaterShort(c.waterMl))

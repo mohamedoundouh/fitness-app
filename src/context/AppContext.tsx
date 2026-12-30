@@ -224,6 +224,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             protein: log.protein,
             carbs: log.carbs,
             fat: log.fat,
+            restingHeartRateBpm: log.restingHeartRateBpm ?? previous?.restingHeartRateBpm,
+            hrvMs: log.hrvMs ?? previous?.hrvMs,
             quickMeals: log.quickMeals ?? previous?.quickMeals,
           }
           if (existingIdx >= 0) {
