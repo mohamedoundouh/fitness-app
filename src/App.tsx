@@ -7,6 +7,8 @@ import { es } from 'date-fns/locale'
 import { Layout } from './components/Layout'
 import { BottomNav, type TabId } from './components/BottomNav'
 import { GymTab } from './components/gym/GymTab'
+import { HomeTab } from './components/home/HomeTab'
+import { NutritionTab } from './components/nutrition/NutritionTab'
 import { SaludTab } from './components/salud/SaludTab'
 import { FlashMessage } from './components/FlashMessage'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -20,19 +22,23 @@ import { isPinConfigured } from './lib/profilePin'
 const StatsTab = lazy(() => import('./components/stats/StatsTab').then((m) => ({ default: m.StatsTab })))
 
 const subtitles: Record<TabId, string> = {
-  gym: 'Hoy: ejercicios, repeticiones y kilos.',
-  salud: 'Hoy: cómo estás y el peso. Lo demás, si quieres.',
+  home: 'Tu día: racha, hábitos y acceso rápido.',
+  gym: 'Ejercicios, repeticiones y kilos.',
+  nutrition: 'Agua, calorías y macros de hoy (vista previa).',
+  salud: 'Cómo estás y el peso. Lo demás, si quieres.',
   stats: 'Series, sueño, proteína y carga. Solo si hay datos.',
 }
 
 const titles: Record<TabId, string> = {
-  gym: 'Gimnasio',
+  home: 'Hoy',
+  gym: 'Entreno',
+  nutrition: 'Nutrición',
   salud: 'Salud',
-  stats: 'Estadísticas',
+  stats: 'Progreso',
 }
 
 function Shell() {
-  const [tab, setTab] = useState<TabId>('gym')
+  const [tab, setTab] = useState<TabId>('home')
   const [sessionOpen, setSessionOpen] = useState(false)
   const [sessionDate, setSessionDate] = useState<string | null>(null)
   const [pinUnlocked, setPinUnlocked] = useState(false)
@@ -42,6 +48,11 @@ function Shell() {
   const pinRequired = Boolean(data?.userProfile && isPinConfigured(data.userProfile))
 
   const dismissFlash = useCallback(() => clearFlash(), [clearFlash])
+
+  const goTab = useCallback((next: TabId) => {
+    setTab(next)
+    if (next !== 'gym') setSessionOpen(false)
+  }, [])
 
   if (!ready) {
     return <LoadingScreen />
@@ -59,6 +70,13 @@ function Shell() {
     return <PinGate profile={data.userProfile} onUnlock={() => setPinUnlocked(true)} />
   }
 
+  const headerTitle =
+    tab === 'gym' && sessionOpen && sessionDate
+      ? format(parseISO(sessionDate), 'EEE d MMM', { locale: es })
+      : titles[tab]
+
+  const headerSubtitle = tab === 'gym' && sessionOpen ? undefined : subtitles[tab]
+
   return (
     <>
       <FlashMessage
@@ -69,15 +87,17 @@ function Shell() {
         onDismiss={dismissFlash}
       />
       <Layout
-        title={
-          tab === 'gym' && sessionOpen && sessionDate
-            ? format(parseISO(sessionDate), 'EEE d MMM', { locale: es })
-            : titles[tab]
-        }
-        subtitle={tab === 'gym' && sessionOpen ? undefined : subtitles[tab]}
+        title={headerTitle}
+        subtitle={headerSubtitle}
         compact={tab === 'gym' && sessionOpen}
+        variant={tab === 'home' ? 'dashboard' : 'default'}
       >
         <AnimatePresence mode="wait">
+          {tab === 'home' && (
+            <TabPanel key="home" tabKey="home">
+              <HomeTab onNavigate={goTab} />
+            </TabPanel>
+          )}
           {tab === 'gym' && (
             <TabPanel key="gym" tabKey="gym">
               <GymTab
@@ -86,6 +106,11 @@ function Shell() {
                   setSessionDate(open && date ? date : null)
                 }}
               />
+            </TabPanel>
+          )}
+          {tab === 'nutrition' && (
+            <TabPanel key="nutrition" tabKey="nutrition">
+              <NutritionTab onGoSalud={() => goTab('salud')} />
             </TabPanel>
           )}
           {tab === 'salud' && (
@@ -102,13 +127,7 @@ function Shell() {
           )}
         </AnimatePresence>
       </Layout>
-      <BottomNav
-        active={tab}
-        onChange={(next) => {
-          setTab(next)
-          if (next !== 'gym') setSessionOpen(false)
-        }}
-      />
+      <BottomNav active={tab} onChange={goTab} />
     </>
   )
 }

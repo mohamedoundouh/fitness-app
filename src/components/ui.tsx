@@ -27,12 +27,66 @@ export function Card({
     <div
       id={id}
       className={cn(
-        'rounded-radius-lg border border-slate-700/50 bg-surface-elevated/95 p-4 shadow-lg',
+        'rounded-radius-lg border border-slate-700/50 bg-surface-elevated/95 p-4 shadow-lg shadow-black/20 backdrop-blur-sm',
         className,
       )}
     >
       {children}
     </div>
+  )
+}
+
+export function ModuleHeader({
+  title,
+  subtitle,
+  className,
+}: {
+  title: string
+  subtitle?: string
+  className?: string
+}) {
+  return (
+    <div className={cn('mb-2 flex items-end justify-between gap-2 px-0.5', className)}>
+      <div>
+        <h2 className="text-base font-semibold tracking-tight text-slate-100">{title}</h2>
+        {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
+      </div>
+    </div>
+  )
+}
+
+export function QuickLinkCard({
+  title,
+  hint,
+  icon,
+  accent,
+  onClick,
+}: {
+  title: string
+  hint: string
+  icon: ReactNode
+  accent?: ReactNode
+  onClick: () => void
+}) {
+  const reduced = useReducedMotion()
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'relative flex min-h-[5.5rem] flex-col items-start justify-between overflow-hidden rounded-radius-lg border border-slate-700/60 bg-gradient-to-br from-slate-800/80 to-slate-900/90 p-3 text-left shadow-md shadow-black/15 backdrop-blur-sm',
+        'transition hover:border-accent/35 hover:shadow-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+      )}
+      whileTap={reduced ? undefined : { scale: 0.97 }}
+      transition={{ type: 'spring', stiffness: 480, damping: 28 }}
+    >
+      {accent ? <div className="pointer-events-none absolute bottom-1 right-1 opacity-80">{accent}</div> : null}
+      <span className="inline-flex rounded-radius-sm bg-accent/15 p-2 text-accent">{icon}</span>
+      <span>
+        <span className="block text-sm font-semibold text-slate-100">{title}</span>
+        <span className="text-xs text-slate-500">{hint}</span>
+      </span>
+    </motion.button>
   )
 }
 
@@ -232,9 +286,9 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center gap-3 rounded-radius-lg border border-dashed border-slate-700/80 bg-slate-900/30 px-6 py-12 text-center backdrop-blur-sm">
       {icon ? <div className="text-slate-500">{icon}</div> : null}
-      <p className="text-lg font-semibold text-slate-200">{title}</p>
+      <p className="text-balance-display text-lg font-semibold text-slate-200">{title}</p>
       <p className="max-w-sm text-sm leading-relaxed text-slate-400">{description}</p>
       {action ? <div className="mt-2 w-full max-w-xs">{action}</div> : null}
     </div>
