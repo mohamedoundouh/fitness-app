@@ -87,9 +87,14 @@ export interface DailyCheckIn {
   restDay?: boolean
 }
 
+export type MetabolicSex = 'male' | 'female'
+
 export interface HealthProfile {
   heightCm: number
   baselineBodyFat?: number
+  /** Para TMB (Mifflin–St Jeor). */
+  birthYear?: number
+  sex?: MetabolicSex
 }
 
 /** Objetivo principal (mapeo producto ↔ spec: hipertrofia→hypertrophy, salud→general_health). */
@@ -137,6 +142,32 @@ export interface RoutinePrefs {
   activeWeekdays: number[]
 }
 
+export interface QuickMeal {
+  id: string
+  name: string
+  calories: number
+  protein?: number
+  carbs?: number
+  fat?: number
+}
+
+export type SupplementKind = 'vitamin' | 'mineral' | 'protein' | 'creatine' | 'omega3' | 'other'
+
+export type SupplementSchedule = 'morning' | 'midday' | 'evening' | 'workout' | 'bedtime'
+
+export interface Supplement {
+  id: string
+  name: string
+  kind: SupplementKind
+  dose: string
+  schedule: SupplementSchedule
+}
+
+export interface SupplementDayLog {
+  date: string
+  takenSupplementIds: string[]
+}
+
 export interface HealthLog {
   id: string
   date: string
@@ -146,6 +177,8 @@ export interface HealthLog {
   protein?: number
   carbs?: number
   fat?: number
+  /** Comidas rápidas del día; se suman a los macros del registro en Nutrición. */
+  quickMeals?: QuickMeal[]
 }
 
 export interface AppData {
@@ -157,4 +190,6 @@ export interface AppData {
   routinePrefs?: RoutinePrefs
   healthLogs: HealthLog[]
   checkIns: DailyCheckIn[]
+  supplements?: Supplement[]
+  supplementDayLogs?: SupplementDayLog[]
 }

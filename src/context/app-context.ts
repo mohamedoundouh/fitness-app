@@ -7,6 +7,8 @@ import type {
   Exercise,
   HealthLog,
   HealthProfile,
+  QuickMeal,
+  Supplement,
   QuickSessionTemplateId,
   RoutinePrefs,
   SessionBlock,
@@ -81,6 +83,14 @@ export interface AppContextValue {
   updateRoutinePrefs: (prefs: RoutinePrefs) => void
   startRoutineDay: (date: string, day: RoutineDayPlan) => string
   replaceAppData: (next: AppData) => void
+  addQuickMeal: (
+    date: string,
+    meal: Omit<QuickMeal, 'id'> & { id?: string },
+  ) => void
+  removeQuickMeal: (date: string, mealId: string) => void
+  upsertSupplement: (supplement: Omit<Supplement, 'id'> & { id?: string }) => void
+  deleteSupplement: (id: string) => void
+  toggleSupplementTaken: (date: string, supplementId: string) => void
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)
