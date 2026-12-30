@@ -18,7 +18,9 @@ import { muscleGroupLabel } from '../../lib/format'
 import { todayIso } from '../../lib/stats'
 import type { ActivityLevel, BodyMeasures, DailyCheckIn, Scale5 } from '../../lib/types'
 import { CompactMetric, OptionalChip, QuestionCard, ScaleChips, Stepper } from '../data-entry'
-import { FilterChip, Input } from '../ui'
+import { isExpertUi } from '../../lib/uiMode'
+import { FieldHelp } from '../help/FieldHelp'
+import { FilterChip, Input, NumericInput } from '../ui'
 
 export function DailyCheckInCard({
   date,
@@ -73,6 +75,7 @@ export function DailyCheckInCard({
     checkIn?.habits?.meditationMinutes != null ||
     checkIn?.habits?.customDone != null
   const customLabel = data.userProfile?.customHabitLabel?.trim() || 'Hábito propio'
+  const expertUi = isExpertUi(data.userProfile)
 
   const glasses = checkIn?.waterMl != null ? mlToGlasses(checkIn.waterMl) : 0
   const selectedMood = moodHint(checkIn?.mood)
@@ -143,21 +146,23 @@ export function DailyCheckInCard({
               if (!next) patch({ stress: undefined })
             }}
           />
-          <OptionalChip
-            label="Medidas"
-            active={measuresOn}
-            onClick={() => {
-              const next = !measuresOn
-              setShowMeasures(next)
-              if (!next) {
-                setShowChest(false)
-                setShowHips(false)
-                setShowNeck(false)
-                setShowThigh(false)
-                patch({ measures: undefined })
-              }
-            }}
-          />
+          {expertUi ? (
+            <OptionalChip
+              label="Medidas"
+              active={measuresOn}
+              onClick={() => {
+                const next = !measuresOn
+                setShowMeasures(next)
+                if (!next) {
+                  setShowChest(false)
+                  setShowHips(false)
+                  setShowNeck(false)
+                  setShowThigh(false)
+                  patch({ measures: undefined })
+                }
+              }}
+            />
+          ) : null}
           <OptionalChip
             label="Molestias"
             active={sorenessOn}
@@ -247,13 +252,8 @@ export function DailyCheckInCard({
             value={checkIn?.restingHeartRateBpm}
             onValueChange={(v) => patch({ restingHeartRateBpm: v })}
           />
-          <CompactMetric
+          <HrvMetric
             id="hrv"
-            label="HRV"
-            unit="ms"
-            mode="numeric"
-            min={5}
-            max={250}
             value={checkIn?.hrvMs}
             onValueChange={(v) => patch({ hrvMs: v })}
           />
@@ -443,6 +443,10 @@ export function DailyCheckInCard({
 
       {measuresOn ? (
         <div className="space-y-3">
+          <div className="flex items-center gap-1 text-sm font-medium text-slate-300">
+            Medidas corporales
+            <FieldHelp term="navyBf" label="Ayuda sobre grasa Navy" />
+          </div>
           <CompactMetric
             id="waist"
             label="Cintura"
@@ -587,4 +591,34 @@ export function DailyCheckInCard({
 function hasAnyMeasure(m?: BodyMeasures): boolean {
   if (!m) return false
   return Object.values(m).some((v) => v != null)
+}
+
+function HrvMetric({
+  id,
+  value,
+  onValueChange,
+}: {
+  id: string
+  value: number | undefined
+  onValueChange: (n: number | undefined) => void
+}) {
+  return (
+    <div>
+      <div className="mb-1 flex items-center gap-1 text-sm font-medium text-slate-400">
+        <label htmlFor={id}>HRV</label>
+        <span className="font-normal text-slate-500">· ms</span>
+        <FieldHelp term="hrv" label="Ayuda sobre HRV" />
+      </div>
+      <NumericInput
+        id={id}
+        mode="numeric"
+        min={5}
+        max={250}
+        value={value}
+        onValueChange={onValueChange}
+        placeholder="—"
+        className="text-lg font-semibold tabular-nums"
+      />
+    </div>
+  )
 }

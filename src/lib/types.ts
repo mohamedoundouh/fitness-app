@@ -139,6 +139,8 @@ export interface UserProfile {
   onboardingComplete: boolean
   pinSalt?: string
   pinHash?: string
+  /** Interfaz simplificada vs bloques avanzados (RPE slider, Navy, suplementos…). */
+  uiMode?: 'simple' | 'expert'
   createdAt: string
 }
 

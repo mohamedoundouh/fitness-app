@@ -59,6 +59,13 @@ Definidas en `src/lib/routineEngine.ts`:
 - Backup `schemaVersion = 4` (compatibilidad lectura 2–3).
 - Plantillas legacy (`hipertrofia`, `fuerza`, …) se normalizan a los nuevos IDs en `migrate.ts`.
 
+## Lote A — contrato UI
+
+- **`FieldHelp`:** glosario para TDEE, TMB, RPE, 1RM/e1RM, grasa Navy y HRV (popover accesible, `prefers-reduced-motion`).
+- **`userProfile.uiMode`:** `'simple'` | `'expert'`, opcional. Si falta en datos normalizados, la app se comporta como **simple**; `migrate.ts` no inyecta valor por defecto (importación de backups antiguos sin cambiar checksum).
+- **Modo simple:** sin slider RPE, sin bloque de suplementos en Nutrición, sin chip Medidas/Navy ni KPI Navy, sin FC/HRV avanzado en registro de Salud.
+- **Hoy → copia:** `goTab('salud', { scrollToId: 'data-backup-section' })`.
+
 ## Desarrollo
 
 ```bash

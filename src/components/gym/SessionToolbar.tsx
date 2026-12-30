@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, MoreVertical, Plus } from 'lucide-react'
 import { rpeLabel } from '../../lib/checkin'
+import { FieldHelp } from '../help/FieldHelp'
 import { formatDisplayDate, volumeForSession } from '../../lib/stats'
 import { formatVolume } from '../../lib/numbers'
 import { sessionActivityHint, sessionBestEstimatedOneRm } from '../../lib/sessionSummary'
@@ -107,6 +108,9 @@ export function SessionToolbar({
           {bestE1rm != null ? ` · ${formatEstimatedOneRm(bestE1rm)}` : ''}
           {activity ? ` · ${activity}` : ''}
           {session.rpe != null ? ` · ${rpeLabel(session.rpe)}` : ''}
+          {bestE1rm != null ? (
+            <FieldHelp term="oneRm" className="ml-0.5 inline-flex align-middle" label="Ayuda e1RM" />
+          ) : null}
         </p>
       </div>
       {restEndsAtMs != null && onSkipRest ? (
