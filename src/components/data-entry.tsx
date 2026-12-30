@@ -1,0 +1,143 @@
+﻿import type { ReactNode } from 'react'
+import { cn } from '../lib/cn'
+import { Card, NumericInput } from './ui'
+
+export function QuestionCard({
+  question,
+  hint,
+  children,
+}: {
+  question: string
+  hint?: string
+  children: ReactNode
+}) {
+  return (
+    <Card className="space-y-4">
+      <div>
+        <h2 className="text-xl font-bold tracking-tight text-white">{question}</h2>
+        {hint ? <p className="mt-1 text-sm text-slate-400">{hint}</p> : null}
+      </div>
+      {children}
+    </Card>
+  )
+}
+
+export function HeroMetric({
+  id,
+  label,
+  unit,
+  value,
+  onValueChange,
+  mode = 'decimal',
+  min,
+  max,
+  placeholder = '—',
+}: {
+  id: string
+  label: string
+  unit: string
+  value: number | undefined
+  onValueChange: (n: number | undefined) => void
+  mode?: 'numeric' | 'decimal'
+  min?: number
+  max?: number
+  placeholder?: string
+}) {
+  return (
+    <div className="rounded-radius-md bg-slate-900/70 px-4 py-5 text-center">
+      <label htmlFor={id} className="block text-sm font-medium text-slate-400">
+        {label}
+      </label>
+      <NumericInput
+        id={id}
+        mode={mode}
+        min={min}
+        max={max}
+        decimals={mode === 'numeric' ? 0 : 2}
+        value={value}
+        onValueChange={onValueChange}
+        placeholder={placeholder}
+        className="mt-2 min-h-16 border-0 bg-transparent px-0 text-center text-5xl font-bold tabular-nums tracking-tight text-white placeholder:text-slate-600 focus:ring-0"
+        aria-label={`${label} en ${unit}`}
+      />
+      <p className="mt-1 text-sm font-medium uppercase tracking-wider text-slate-500">{unit}</p>
+    </div>
+  )
+}
+
+export function OptionalChip({
+  label,
+  active,
+  onClick,
+}: {
+  label: string
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-medium transition',
+        active ? 'bg-accent text-slate-950' : 'border border-dashed border-slate-600 text-slate-300 hover:border-accent/60',
+      )}
+    >
+      {active ? label : `+ ${label}`}
+    </button>
+  )
+}
+
+export function CompactMetric({
+  id,
+  label,
+  unit,
+  value,
+  onValueChange,
+  mode = 'decimal',
+  min,
+  max,
+}: {
+  id: string
+  label: string
+  unit?: string
+  value: number | undefined
+  onValueChange: (n: number | undefined) => void
+  mode?: 'numeric' | 'decimal'
+  min?: number
+  max?: number
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-400">
+        {label}
+        {unit ? <span className="font-normal text-slate-500"> · {unit}</span> : null}
+      </label>
+      <NumericInput
+        id={id}
+        mode={mode}
+        min={min}
+        max={max}
+        value={value}
+        onValueChange={onValueChange}
+        placeholder="—"
+        className="text-lg font-semibold tabular-nums"
+      />
+    </div>
+  )
+}
+
+export function KpiStrip({ items }: { items: { label: string; value: string; hint?: string }[] }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {items.map((item) => (
+        <div key={item.label} className="rounded-radius-md bg-surface-elevated px-2 py-3 text-center">
+          <p className="text-lg font-bold tabular-nums text-white">{item.value}</p>
+          <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-500">{item.label}</p>
+          {item.hint ? <p className="text-[11px] text-slate-400">{item.hint}</p> : null}
+        </div>
+      ))}
+    </div>
+  )
+}

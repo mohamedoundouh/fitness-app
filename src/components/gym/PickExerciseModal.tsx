@@ -39,7 +39,7 @@ export function PickExerciseModal({
         .map(([g, list]) => [g, list.filter(match)] as const)
         .filter(([, list]) => list.length > 0)
     }
-    const list = exercises.filter((e) => e.muscleGroup === group && match(e))
+    const list = exercises.filter((e) => e.muscleGroup === group && match(e)).sort((a, b) => a.name.localeCompare(b.name, 'es'))
     return list.length ? ([[group, list]] as const) : []
   }, [group, grouped, exercises, q])
 
@@ -51,12 +51,17 @@ export function PickExerciseModal({
           <Input
             className="pl-10"
             placeholder="Buscar por nombre…"
+            aria-label="Buscar ejercicio"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             autoComplete="off"
           />
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="group"
+          aria-label="Filtrar por grupo muscular"
+        >
           <FilterChip active={group === 'all'} onClick={() => setGroup('all')}>
             Todos
           </FilterChip>
@@ -81,14 +86,18 @@ function ExercisePickerList({
   onPick: (id: string) => void
 }) {
   if (filtered.length === 0) {
-    return <p className="py-10 text-center text-sm text-slate-500">Sin resultados. Prueba otro filtro o crea un ejercicio en el catálogo.</p>
+    return (
+      <p className="py-10 text-center text-sm text-slate-400">
+        Sin resultados. Prueba otro filtro o crea un ejercicio en el catálogo.
+      </p>
+    )
   }
 
   return (
     <ul className="mt-3 space-y-4">
       {filtered.map(([group, list]) => (
         <li key={group}>
-          <p className="sticky top-[7.5rem] z-[5] bg-surface-elevated py-1 text-xs font-semibold tracking-wide text-accent">
+          <p className="sticky top-0 z-[5] bg-surface-elevated py-2 text-xs font-semibold tracking-wide text-accent">
             {muscleGroupLabel(group)}
           </p>
           <ul className="space-y-1">
@@ -100,7 +109,7 @@ function ExercisePickerList({
                   onClick={() => onPick(e.id)}
                 >
                   <span className="font-medium text-slate-100">{e.name}</span>
-                  <span className="text-xs text-slate-500">{muscleGroupLabel(e.muscleGroup)}</span>
+                  <span className="text-xs text-slate-400">{muscleGroupLabel(e.muscleGroup)}</span>
                 </button>
               </li>
             ))}

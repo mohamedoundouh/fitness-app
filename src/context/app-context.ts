@@ -1,0 +1,44 @@
+﻿import { createContext } from 'react'
+import type { FlashTone } from '../components/FlashMessage'
+import type {
+  AppData,
+  Exercise,
+  HealthLog,
+  HealthProfile,
+  WorkoutSet,
+} from '../lib/types'
+
+export interface FlashState {
+  message: string
+  tone: FlashTone
+}
+
+export interface AppContextValue {
+  data: AppData | null
+  ready: boolean
+  loadError: string | null
+  retryLoad: () => void
+  flash: FlashState | null
+  showFlash: (message: string, tone?: FlashTone) => void
+  clearFlash: () => void
+  updateProfile: (patch: Partial<HealthProfile>) => void
+  addMuscleGroup: (name: string) => void
+  upsertExercise: (exercise: Omit<Exercise, 'id'> & { id?: string }) => void
+  deleteExercise: (id: string) => void
+  addSession: (date: string) => string
+  deleteSession: (id: string) => void
+  addExerciseToSession: (sessionId: string, exerciseId: string) => void
+  removeSessionExercise: (sessionId: string, sessionExerciseId: string) => void
+  addSet: (sessionId: string, sessionExerciseId: string, reps: number, kg: number) => void
+  updateSet: (
+    sessionId: string,
+    sessionExerciseId: string,
+    setId: string,
+    patch: Partial<Pick<WorkoutSet, 'reps' | 'kg'>>,
+  ) => void
+  deleteSet: (sessionId: string, sessionExerciseId: string, setId: string) => void
+  upsertHealthLog: (log: Omit<HealthLog, 'id'> & { id?: string }) => void
+  deleteHealthLog: (id: string) => void
+}
+
+export const AppContext = createContext<AppContextValue | null>(null)

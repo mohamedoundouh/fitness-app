@@ -1,6 +1,16 @@
-﻿import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+﻿import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from 'react'
 import { Loader2, X } from 'lucide-react'
 import { cn } from '../lib/cn'
+import { parseLocaleNumber, roundTo } from '../lib/numbers'
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -48,12 +58,14 @@ export function IconButton({
   variant = 'ghost',
   className,
   onClick,
+  disabled,
 }: {
   label: string
   children?: ReactNode
   variant?: 'ghost' | 'danger'
   className?: string
   onClick: () => void
+  disabled?: boolean
 }) {
   const variants = {
     ghost: 'text-slate-400 hover:bg-slate-800 hover:text-slate-200',
@@ -64,9 +76,10 @@ export function IconButton({
       type="button"
       aria-label={label}
       title={label}
+      disabled={disabled}
       onClick={onClick}
       className={cn(
-        'flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-sm transition',
+        'flex h-11 w-11 shrink-0 items-center justify-center rounded-radius-sm transition disabled:opacity-40',
         variants[variant],
         className,
       )}
@@ -88,6 +101,103 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   )
 }
 
+export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      className={cn(
+        'min-h-11 w-full rounded-radius-md border border-slate-600 bg-slate-900/80 px-3 text-slate-100 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </select>
+  )
+}
+
+export function NumericInput({
+  id,
+  value,
+  onValueChange,
+  mode = 'decimal',
+  min,
+  max,
+  decimals = 2,
+  placeholder,
+  disabled,
+  className,
+  'aria-label': ariaLabel,
+}: {
+  id?: string
+  value: number | undefined
+  onValueChange: (n: number | undefined) => void
+  mode?: 'numeric' | 'decimal'
+  min?: number
+  max?: number
+  decimals?: number
+  placeholder?: string
+  disabled?: boolean
+  className?: string
+  'aria-label'?: string
+}) {
+  const [draft, setDraft] = useState(value == null ? '' : String(value).replace('.', ','))
+  const focused = useRef(false)
+
+  useEffect(() => {
+    if (!focused.current || value == null) {
+      setDraft(value == null ? '' : String(value).replace('.', ','))
+    }
+  }, [value])
+
+  const commit = (raw: string) => {
+    const parsed = parseLocaleNumber(raw)
+    if (parsed == null) {
+      onValueChange(undefined)
+      return
+    }
+    let next = mode === 'numeric' ? Math.round(parsed) : roundTo(parsed, decimals)
+    if (min != null) next = Math.max(min, next)
+    if (max != null) next = Math.min(max, next)
+    onValueChange(next)
+    setDraft(String(next).replace('.', ','))
+  }
+
+  return (
+    <Input
+      id={id}
+      type="text"
+      inputMode={mode === 'numeric' ? 'numeric' : 'decimal'}
+      enterKeyHint="done"
+      autoComplete="off"
+      autoCorrect="off"
+      spellCheck={false}
+      disabled={disabled}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      className={className}
+      value={draft}
+      onFocus={() => {
+        focused.current = true
+      }}
+      onChange={(e) => {
+        const raw = e.target.value
+        if (raw !== '' && !/^-?\d*[.,]?\d*$/.test(raw)) return
+        setDraft(raw)
+        const parsed = parseLocaleNumber(raw)
+        if (parsed == null) {
+          if (raw.trim() === '') onValueChange(undefined)
+          return
+        }
+        onValueChange(parsed)
+      }}
+      onBlur={() => {
+        focused.current = false
+        commit(draft)
+      }}
+    />
+  )
+}
+
 export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
     <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-slate-400">
@@ -96,19 +206,30 @@ export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: st
   )
 }
 
-export function EmptyState({ title, description, icon }: { title: string; description: string; icon?: ReactNode }) {
+export function EmptyState({
+  title,
+  description,
+  icon,
+  action,
+}: {
+  title: string
+  description: string
+  icon?: ReactNode
+  action?: ReactNode
+}) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
       {icon ? <div className="text-slate-500">{icon}</div> : null}
       <p className="text-lg font-semibold text-slate-200">{title}</p>
       <p className="max-w-sm text-sm leading-relaxed text-slate-400">{description}</p>
+      {action ? <div className="mt-2 w-full max-w-xs">{action}</div> : null}
     </div>
   )
 }
 
 export function ErrorState({ title, description, onRetry }: { title: string; description: string; onRetry?: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 py-10 text-center" role="alert">
       <p className="text-lg font-semibold text-red-300">{title}</p>
       <p className="max-w-sm text-sm text-slate-400">{description}</p>
       {onRetry ? (
@@ -122,7 +243,7 @@ export function ErrorState({ title, description, onRetry }: { title: string; des
 
 export function LoadingScreen({ label = 'Cargando tus datos…' }: { label?: string }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 text-slate-400">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 text-slate-400" role="status" aria-live="polite">
       <Loader2 className="h-8 w-8 animate-spin text-accent" aria-hidden />
       <p className="text-sm">{label}</p>
     </div>
@@ -145,10 +266,11 @@ export function FilterChip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-medium transition',
-        active ? 'bg-accent text-slate-950' : 'bg-slate-800 text-slate-400 hover:bg-slate-700',
+        'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-4 text-sm font-medium transition',
+        active ? 'bg-accent text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700',
       )}
     >
       {children}
@@ -156,42 +278,105 @@ export function FilterChip({
   )
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 export function Sheet({
   title,
   onClose,
   children,
   size = 'tall',
+  layer = 50,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   size?: 'tall' | 'auto'
+  layer?: number
 }) {
+  const titleId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const startY = useRef<number | null>(null)
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const panel = panelRef.current
+    const first = panel?.querySelector<HTMLElement>(FOCUSABLE)
+    first?.focus()
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+        return
+      }
+      if (e.key !== 'Tab' || !panel) return
+      const nodes = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null)
+      if (nodes.length === 0) return
+      const firstNode = nodes[0]!
+      const lastNode = nodes[nodes.length - 1]!
+      if (e.shiftKey && document.activeElement === firstNode) {
+        e.preventDefault()
+        lastNode.focus()
+      } else if (!e.shiftKey && document.activeElement === lastNode) {
+        e.preventDefault()
+        firstNode.focus()
+      }
+    }
+
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKey)
+      previouslyFocused?.focus()
+    }
+  }, [onClose])
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 flex items-end justify-center bg-black/65 p-0 sm:items-center sm:p-4"
+      style={{ zIndex: layer }}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="sheet-title"
+      aria-labelledby={titleId}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
       <div
+        ref={panelRef}
         className={cn(
           'flex w-full max-w-lg flex-col overflow-hidden border border-slate-700 bg-surface-elevated shadow-2xl sm:rounded-radius-lg',
-          size === 'tall' ? 'max-h-[min(92dvh,720px)] rounded-t-radius-lg' : 'rounded-radius-lg',
+          size === 'tall' ? 'max-h-[min(92dvh,720px)] min-h-[60dvh] rounded-t-radius-lg' : 'rounded-radius-lg',
         )}
       >
+        <div
+          className="flex justify-center pt-2 sm:hidden"
+          onTouchStart={(e) => {
+            startY.current = e.touches[0]?.clientY ?? null
+          }}
+          onTouchEnd={(e) => {
+            const start = startY.current
+            const end = e.changedTouches[0]?.clientY
+            startY.current = null
+            if (start != null && end != null && end - start > 72) onClose()
+          }}
+        >
+          <span className="h-1.5 w-12 rounded-full bg-slate-600" aria-hidden />
+        </div>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-700 bg-surface-elevated px-4 py-3">
-          <h3 id="sheet-title" className="font-semibold text-slate-100">
+          <h3 id={titleId} className="font-semibold text-slate-100">
             {title}
           </h3>
           <Button variant="ghost" className="h-11 w-11 px-0" onClick={onClose} aria-label="Cerrar">
             <X className="h-5 w-5" />
           </Button>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {children}
+        </div>
       </div>
     </div>
   )

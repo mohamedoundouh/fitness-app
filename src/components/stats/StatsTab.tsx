@@ -11,22 +11,29 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
+import { chartPresenceFromCount } from '../../lib/chartPresence'
+import { formatBmi, formatKg } from '../../lib/numbers'
 import {
+  axisTickInterval,
+  bodyFatSeries,
+  calorieSeries,
   chartTooltipStyle,
   formatTooltipDate,
   macroSeries,
+  missingMacroLabels,
   sessionsPerWeek,
   volumePerWeek,
   weightSeries,
   type StatsWeekRange,
 } from '../../lib/stats'
 import { EmptyState, SectionTitle } from '../ui'
-import { ChartCard, chartPresenceFromCount } from './ChartCard'
+import { KpiStrip } from '../data-entry'
+import { ChartCard } from './ChartCard'
 import { StatsRangeChips } from './StatsRangeChips'
 
 const chartProps = {
-  margin: { top: 8, right: 8, left: -12, bottom: 4 },
+  margin: { top: 8, right: 12, left: 0, bottom: 4 },
 }
 
 export function StatsTab() {
@@ -34,123 +41,212 @@ export function StatsTab() {
   const [range, setRange] = useState<StatsWeekRange>(12)
 
   const weight = useMemo(() => weightSeries(data?.healthLogs ?? [], range), [data?.healthLogs, range])
+  const bodyFat = useMemo(() => bodyFatSeries(data?.healthLogs ?? [], range), [data?.healthLogs, range])
+  const calories = useMemo(() => calorieSeries(data?.healthLogs ?? [], range), [data?.healthLogs, range])
   const frequency = useMemo(() => sessionsPerWeek(data?.sessions ?? [], range), [data?.sessions, range])
   const volume = useMemo(() => volumePerWeek(data?.sessions ?? [], range), [data?.sessions, range])
   const macros = useMemo(() => macroSeries(data?.healthLogs ?? [], range), [data?.healthLogs, range])
 
   if (!data) return null
 
-  const hasGym = data.sessions.length > 0
-  const hasHealth = data.healthLogs.some((l) => l.weightKg != null)
+  const gymSessions = [...data.sessions]
+    .filter((s) => s.exercises.length > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  const hasGym = gymSessions.length > 0
+  const lastWeight = [...weight].at(-1)
+  const prevWeight = weight.length > 1 ? weight[weight.length - 2] : undefined
+  const delta =
+    lastWeight && prevWeight ? lastWeight.weight - prevWeight.weight : undefined
+  const sessionsInRange = frequency.reduce((n, f) => n + f.count, 0)
+  const volumeInRange = volume.reduce((n, v) => n + v.volume, 0)
+  const bmi = formatBmi(lastWeight?.weight, data.profile.heightCm)
   const freqEmpty = !hasGym || frequency.every((f) => f.count === 0)
   const volEmpty = !hasGym || volume.every((v) => v.volume === 0)
-  const macroPartial = macros.some(
-    (m) =>
-      [m.protein, m.carbs, m.fat].filter((x) => x != null && x > 0).length > 0 &&
-      [m.protein, m.carbs, m.fat].some((x) => x == null),
-  )
+  const missingMacros = missingMacroLabels(macros)
+  const macroPartial = macros.length > 0 && missingMacros.length > 0
+  const tickInterval = axisTickInterval(range)
+  const hasAnything = hasGym || weight.length > 0 || bodyFat.length > 0 || calories.length > 0 || macros.length > 0
 
   return (
     <div className="space-y-4 pb-6">
-      <h2 className="sr-only">Rango temporal</h2>
       <div>
-        <SectionTitle>Progreso</SectionTitle>
+        <SectionTitle>¿Cómo vas?</SectionTitle>
+        <p className="mt-1 text-sm text-slate-400">Resumen de lo que sí has anotado. No inventamos gráficos vacíos.</p>
         <div className="mt-3">
           <StatsRangeChips value={range} onChange={setRange} />
         </div>
       </div>
 
-      <ChartCard
-        title="Peso en el tiempo"
-        presence={chartPresenceFromCount(weight.length)}
-        emptyText="Registra tu peso en Salud para ver la curva."
-      >
-        <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={weight} {...chartProps}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-            <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} />
-            <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} unit=" kg" />
-            <Tooltip
-              contentStyle={chartTooltipStyle}
-              labelStyle={{ color: '#e2e8f0' }}
-              formatter={(value) => [`${value} kg`, 'Peso']}
-              labelFormatter={(_, payload) => {
-                const iso = payload?.[0]?.payload?.iso as string | undefined
-                return iso ? formatTooltipDate(iso) : ''
-              }}
-            />
-            <Line type="monotone" dataKey="weight" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} name="Peso" />
-          </LineChart>
-        </ResponsiveContainer>
-      </ChartCard>
+      <KpiStrip
+        items={[
+          {
+            label: 'Peso',
+            value: lastWeight ? formatKg(lastWeight.weight) : '—',
+            hint: delta == null ? bmi ? `IMC ${bmi}` : 'en Salud' : `${delta > 0 ? '+' : ''}${delta.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`,
+          },
+          {
+            label: 'Entrenos',
+            value: String(sessionsInRange),
+            hint: `en ${range} sem`,
+          },
+          {
+            label: 'Volumen',
+            value: volumeInRange > 0 ? Math.round(volumeInRange).toLocaleString('es-ES') : '—',
+            hint: 'reps × kg',
+          },
+        ]}
+      />
 
-      <ChartCard
-        title="Frecuencia en gimnasio (por semana)"
-        presence={chartPresenceFromCount(freqEmpty ? 0 : frequency.filter((f) => f.count > 0).length)}
-        emptyText="Cuando registres entrenos, verás cuántos días entrenaste cada semana."
-      >
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={frequency} {...chartProps}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-            <XAxis dataKey="week" tick={{ fill: '#94a3b8', fontSize: 10 }} interval="preserveStartEnd" />
-            <YAxis allowDecimals={false} tick={{ fill: '#94a3b8', fontSize: 11 }} />
-            <Tooltip
-              contentStyle={chartTooltipStyle}
-              formatter={(value) => [value, 'Días']}
-              labelFormatter={(label) => `Semana del ${label}`}
-            />
-            <Bar dataKey="count" fill="#22c55e" name="Días" radius={[6, 6, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
-      <ChartCard
-        title="Volumen semanal (reps × kg)"
-        presence={chartPresenceFromCount(volEmpty ? 0 : volume.filter((v) => v.volume > 0).length)}
-        emptyText="Añade series con peso en Gimnasio para calcular el volumen total."
-      >
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={volume} {...chartProps}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-            <XAxis dataKey="week" tick={{ fill: '#94a3b8', fontSize: 10 }} interval="preserveStartEnd" />
-            <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
-            <Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [value, 'Volumen']} />
-            <Bar dataKey="volume" fill="#38bdf8" name="Volumen" radius={[6, 6, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
-      <ChartCard
-        title="Macros (cuando existan datos)"
-        presence={chartPresenceFromCount(macros.length, macroPartial)}
-        emptyText="Opcional: anota proteína, carbos y grasas en Salud."
-      >
-        <ResponsiveContainer width="100%" height={240}>
-          <LineChart data={macros} {...chartProps}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-            <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} />
-            <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} unit=" g" />
-            <Tooltip
-              contentStyle={chartTooltipStyle}
-              labelFormatter={(_, payload) => {
-                const iso = payload?.[0]?.payload?.iso as string | undefined
-                return iso ? formatTooltipDate(iso) : ''
-              }}
-            />
-            <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-            <Line type="monotone" dataKey="protein" stroke="#22c55e" name="Proteína" dot={false} connectNulls />
-            <Line type="monotone" dataKey="carbs" stroke="#fbbf24" name="Carbos" dot={false} connectNulls />
-            <Line type="monotone" dataKey="fat" stroke="#f472b6" name="Grasas" dot={false} connectNulls />
-          </LineChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
-      {!hasGym && !hasHealth && (
+      {!hasAnything ? (
         <EmptyState
-          title="Todavía no hay datos"
-          description="Empieza en Gimnasio o Salud. Tus estadísticas aparecerán aquí automáticamente."
+          title="Todavía no hay nada que mostrar"
+          description="En Gimnasio anota reps y kg. En Salud, el peso del día. Aquí solo aparecen esas curvas."
         />
-      )}
+      ) : null}
+
+      {weight.length > 0 ? (
+        <ChartCard
+          title="Peso"
+          presence={chartPresenceFromCount(weight.length)}
+          emptyText="Registra tu peso en Salud para ver la curva."
+        >
+          <ResponsiveContainer width="100%" height={220}>
+            <LineChart data={weight} {...chartProps}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={42} />
+              <Tooltip
+                contentStyle={chartTooltipStyle}
+                labelStyle={{ color: '#e2e8f0' }}
+                formatter={(value) => [`${value} kg`, 'Peso']}
+                labelFormatter={(_, payload) => {
+                  const iso = payload?.[0]?.payload?.iso as string | undefined
+                  return iso ? formatTooltipDate(iso) : ''
+                }}
+              />
+              <Line type="monotone" dataKey="weight" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} name="Peso" />
+            </LineChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      ) : null}
+
+      {!freqEmpty ? (
+        <ChartCard
+          title="Días de gimnasio por semana"
+          presence={chartPresenceFromCount(frequency.filter((f) => f.count > 0).length)}
+          emptyText="Cuando registres entrenos, verás cuántos días entrenaste cada semana."
+        >
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={frequency} {...chartProps}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <XAxis dataKey="week" tick={{ fill: '#94a3b8', fontSize: 10 }} interval={tickInterval} />
+              <YAxis allowDecimals={false} tick={{ fill: '#94a3b8', fontSize: 11 }} width={28} />
+              <Tooltip
+                contentStyle={chartTooltipStyle}
+                formatter={(value) => [String(value), 'Días']}
+                labelFormatter={(label) => `Semana del ${label}`}
+              />
+              <Bar dataKey="count" fill="#22c55e" name="Días" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      ) : null}
+
+      {!volEmpty ? (
+        <ChartCard
+          title="Volumen semanal"
+          presence={chartPresenceFromCount(volume.filter((v) => v.volume > 0).length)}
+          emptyText="Añade series con peso en Gimnasio para calcular el volumen total."
+        >
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={volume} {...chartProps}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <XAxis dataKey="week" tick={{ fill: '#94a3b8', fontSize: 10 }} interval={tickInterval} />
+              <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={42} />
+              <Tooltip
+                contentStyle={chartTooltipStyle}
+                formatter={(value) => [`${value} kg`, 'Volumen']}
+                labelFormatter={(label) => `Semana del ${label}`}
+              />
+              <Bar dataKey="volume" fill="#38bdf8" name="Volumen" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      ) : null}
+
+      {bodyFat.length > 0 ? (
+        <ChartCard title="Grasa corporal" presence={chartPresenceFromCount(bodyFat.length)} emptyText="">
+          <ResponsiveContainer width="100%" height={220}>
+            <LineChart data={bodyFat} {...chartProps}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <YAxis domain={['auto', 'auto']} tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
+              <Tooltip
+                contentStyle={chartTooltipStyle}
+                formatter={(value) => [`${value} %`, 'Grasa']}
+                labelFormatter={(_, payload) => {
+                  const iso = payload?.[0]?.payload?.iso as string | undefined
+                  return iso ? formatTooltipDate(iso) : ''
+                }}
+              />
+              <Line type="monotone" dataKey="bodyFat" stroke="#a78bfa" strokeWidth={2} dot={{ r: 3 }} name="Grasa" />
+            </LineChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      ) : null}
+
+      {calories.length > 0 ? (
+        <ChartCard title="Calorías" presence={chartPresenceFromCount(calories.length)} emptyText="">
+          <ResponsiveContainer width="100%" height={220}>
+            <LineChart data={calories} {...chartProps}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={42} />
+              <Tooltip
+                contentStyle={chartTooltipStyle}
+                formatter={(value) => [`${value} kcal`, 'Calorías']}
+                labelFormatter={(_, payload) => {
+                  const iso = payload?.[0]?.payload?.iso as string | undefined
+                  return iso ? formatTooltipDate(iso) : ''
+                }}
+              />
+              <Line type="monotone" dataKey="calories" stroke="#fb923c" strokeWidth={2} dot={{ r: 3 }} name="Calorías" />
+            </LineChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      ) : null}
+
+      {macros.length > 0 ? (
+        <ChartCard
+          title="Macros"
+          presence={chartPresenceFromCount(macros.length, macroPartial)}
+          emptyText=""
+          hint={
+            macroPartial
+              ? `Faltan datos de ${missingMacros.join(', ')}. Las líneas omiten valores vacíos.`
+              : undefined
+          }
+        >
+          <ResponsiveContainer width="100%" height={240}>
+            <LineChart data={macros} {...chartProps}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+              <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} interval="preserveStartEnd" />
+              <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} width={36} />
+              <Tooltip
+                contentStyle={chartTooltipStyle}
+                labelFormatter={(_, payload) => {
+                  const iso = payload?.[0]?.payload?.iso as string | undefined
+                  return iso ? formatTooltipDate(iso) : ''
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+              <Line type="monotone" dataKey="protein" stroke="#22c55e" name="Proteína" dot={false} connectNulls />
+              <Line type="monotone" dataKey="carbs" stroke="#fbbf24" name="Carbos" dot={false} connectNulls />
+              <Line type="monotone" dataKey="fat" stroke="#f472b6" name="Grasas" dot={false} connectNulls />
+            </LineChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      ) : null}
     </div>
   )
 }

@@ -1,36 +1,100 @@
-﻿import { ArrowLeft, Dumbbell } from "lucide-react"
-import { formatDisplayDate } from "../../lib/stats"
-import type { GymSession } from "../../lib/types"
-import { Button } from "../ui"
+﻿import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, MoreVertical, Plus } from 'lucide-react'
+import { formatDisplayDate, volumeForSession } from '../../lib/stats'
+import { formatVolume } from '../../lib/numbers'
+import type { GymSession } from '../../lib/types'
+import { Button, IconButton } from '../ui'
 
 export function SessionToolbar({
   session,
   onBack,
+  onAddExercise,
+  onOpenCatalog,
+  onDelete,
 }: {
   session: GymSession
   onBack: () => void
+  onAddExercise: () => void
+  onOpenCatalog: () => void
+  onDelete?: () => void
 }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
   const exerciseCount = session.exercises.length
   const setCount = session.exercises.reduce((n, e) => n + e.sets.length, 0)
+  const volume = volumeForSession(session)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointer = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
 
   return (
-    <div className="space-y-3">
-      <Button variant="ghost" className="h-11 w-fit px-2 text-accent" onClick={onBack}>
-        <ArrowLeft className="h-5 w-5" />
-        Volver al historial
-      </Button>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold capitalize text-white">{formatDisplayDate(session.date)}</h2>
-          <p className="mt-1 text-sm text-slate-400">Registra repeticiones y peso por serie.</p>
-        </div>
-        <div className="flex h-11 min-w-11 items-center justify-center rounded-radius-md bg-surface-muted/80 text-accent" aria-hidden>
-          <Dumbbell className="h-5 w-5" />
+    <div className="sticky top-[calc(3.25rem+env(safe-area-inset-top))] z-20 -mx-4 space-y-3 border-b border-slate-800/80 bg-surface/95 px-4 py-3 backdrop-blur-md">
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="ghost" className="h-11 w-fit px-2 text-accent" onClick={onBack}>
+          <ArrowLeft className="h-5 w-5" />
+          Historial
+        </Button>
+        <div className="relative" ref={menuRef}>
+          <IconButton label="Más acciones de la sesión" onClick={() => setMenuOpen((v) => !v)}>
+            <MoreVertical className="h-5 w-5" />
+          </IconButton>
+          {menuOpen ? (
+            <div
+              className="absolute right-0 z-30 mt-1 w-56 overflow-hidden rounded-radius-md border border-slate-700 bg-surface-elevated shadow-xl"
+              role="menu"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="flex min-h-11 w-full items-center px-4 text-left text-sm text-slate-200 hover:bg-slate-800"
+                onClick={() => {
+                  setMenuOpen(false)
+                  onOpenCatalog()
+                }}
+              >
+                Gestionar catálogo
+              </button>
+              {onDelete ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="flex min-h-11 w-full items-center px-4 text-left text-sm text-red-300 hover:bg-danger/10"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onDelete()
+                  }}
+                >
+                  Eliminar sesión
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
-      <p className="text-xs text-slate-500">
-        {exerciseCount} ejercicio{exerciseCount === 1 ? "" : "s"} · {setCount} serie{setCount === 1 ? "" : "s"}
-      </p>
+      <div>
+        <h2 className="text-xl font-bold capitalize text-white">{formatDisplayDate(session.date)}</h2>
+        <p className="mt-1 text-sm text-slate-400">
+          {exerciseCount} ejercicio{exerciseCount === 1 ? '' : 's'} · {setCount} serie{setCount === 1 ? '' : 's'}
+          {volume > 0 ? ` · ${formatVolume(volume)}` : ''}
+        </p>
+      </div>
+      <Button className="w-full" onClick={onAddExercise}>
+        <Plus className="h-5 w-5" />
+        Añadir ejercicio
+      </Button>
     </div>
   )
 }

@@ -1,17 +1,21 @@
-﻿import { useCallback, useState } from 'react'
-import { AppProvider, useApp } from './context/AppContext'
+﻿import { lazy, Suspense, useCallback, useState } from 'react'
+import { AppProvider } from './context/AppContext'
+import { useApp } from './context/useApp'
 import { Layout } from './components/Layout'
 import { BottomNav, type TabId } from './components/BottomNav'
 import { GymTab } from './components/gym/GymTab'
 import { SaludTab } from './components/salud/SaludTab'
-import { StatsTab } from './components/stats/StatsTab'
 import { FlashMessage } from './components/FlashMessage'
-import { LoadingScreen } from './components/ui'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { ErrorState, LoadingScreen } from './components/ui'
+import { useKeyboardInset } from './hooks/useKeyboardInset'
+
+const StatsTab = lazy(() => import('./components/stats/StatsTab').then((m) => ({ default: m.StatsTab })))
 
 const subtitles: Record<TabId, string> = {
-  gym: 'Registra entrenos, ejercicios y series.',
-  salud: 'Peso, composición y nutrición diaria.',
-  stats: 'Tendencias de peso, volumen y macros.',
+  gym: 'Hoy: ejercicios, repeticiones y kilos.',
+  salud: 'Hoy: el peso. Lo demás, si quieres.',
+  stats: 'Solo curvas de lo que ya anotaste.',
 }
 
 const titles: Record<TabId, string> = {
@@ -22,7 +26,9 @@ const titles: Record<TabId, string> = {
 
 function Shell() {
   const [tab, setTab] = useState<TabId>('gym')
-  const { ready, flash, clearFlash } = useApp()
+  const [sessionOpen, setSessionOpen] = useState(false)
+  const { ready, loadError, retryLoad, flash, clearFlash } = useApp()
+  useKeyboardInset()
 
   const dismissFlash = useCallback(() => clearFlash(), [clearFlash])
 
@@ -30,23 +36,39 @@ function Shell() {
     return <LoadingScreen />
   }
 
+  if (loadError) {
+    return <ErrorState title="No se pudieron cargar los datos" description={loadError} onRetry={retryLoad} />
+  }
+
   return (
     <>
-      <FlashMessage message={flash} onDismiss={dismissFlash} />
-      <Layout title={titles[tab]} subtitle={subtitles[tab]}>
-        {tab === 'gym' && <GymTab />}
+      <FlashMessage message={flash?.message ?? null} tone={flash?.tone} onDismiss={dismissFlash} />
+      <Layout title={titles[tab]} subtitle={subtitles[tab]} compact={tab === 'gym' && sessionOpen}>
+        {tab === 'gym' && <GymTab onSessionOpen={setSessionOpen} />}
         {tab === 'salud' && <SaludTab />}
-        {tab === 'stats' && <StatsTab />}
+        {tab === 'stats' && (
+          <Suspense fallback={<LoadingScreen label="Cargando estadísticas…" />}>
+            <StatsTab />
+          </Suspense>
+        )}
       </Layout>
-      <BottomNav active={tab} onChange={setTab} />
+      <BottomNav
+        active={tab}
+        onChange={(next) => {
+          setTab(next)
+          if (next !== 'gym') setSessionOpen(false)
+        }}
+      />
     </>
   )
 }
 
 export default function App() {
   return (
-    <AppProvider>
-      <Shell />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <Shell />
+      </AppProvider>
+    </ErrorBoundary>
   )
 }

@@ -1,13 +1,13 @@
-﻿import { AlertTriangle } from "lucide-react"
-import { Button } from "./ui"
-import { Sheet } from "./ui"
+﻿import { AlertTriangle } from 'lucide-react'
+import { Button } from './ui'
+import { Sheet } from './ui'
 
 export function ConfirmDialog({
   open,
   title,
   message,
-  confirmLabel = "Confirmar",
-  cancelLabel = "Cancelar",
+  confirmLabel = 'Confirmar',
+  cancelLabel = 'Cancelar',
   destructive,
   onConfirm,
   onCancel,
@@ -24,7 +24,7 @@ export function ConfirmDialog({
   if (!open) return null
 
   return (
-    <Sheet title={title} onClose={onCancel} size="auto">
+    <Sheet title={title} onClose={onCancel} size="auto" layer={70}>
       <div className="flex flex-col gap-4">
         <div className="flex gap-3">
           <ConfirmIcon />
@@ -35,7 +35,7 @@ export function ConfirmDialog({
             {cancelLabel}
           </Button>
           <Button
-            variant={destructive ? "danger" : "primary"}
+            variant={destructive ? 'danger' : 'primary'}
             className="flex-1"
             onClick={() => {
               onConfirm()

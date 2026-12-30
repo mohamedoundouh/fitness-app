@@ -11,7 +11,7 @@ interface FitnessDB extends DBSchema {
 }
 
 const DB_NAME = 'fitness-mo'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 let dbPromise: Promise<IDBPDatabase<FitnessDB>> | null = null
 

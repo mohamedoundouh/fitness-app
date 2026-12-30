@@ -7,13 +7,16 @@
   --color-accent: #22c55e;
   --color-accent-dim: #16a34a;
   --color-danger: #ef4444;
+  --color-warning: #fbbf24;
   --color-macro-protein: #22c55e;
   --color-macro-carbs: #fbbf24;
   --color-macro-fat: #f472b6;
   --color-chart-volume: #38bdf8;
+  --color-chart-calories: #fb923c;
+  --color-chart-fat: #a78bfa;
   --radius-touch: 0.75rem;
   --touch-target: 2.75rem;
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --radius-sm: 8px;
   --radius-md: 16px;
   --radius-lg: 24px;
@@ -34,10 +37,11 @@
 @layer base {
   html {
     @apply antialiased;
+    color-scheme: dark;
   }
 
   body {
-    @apply m-0 min-h-dvh bg-surface text-slate-100 font-sans;
+    @apply m-0 min-h-dvh overflow-x-hidden bg-surface text-slate-100 font-sans;
   }
 
   #root {
@@ -49,16 +53,62 @@
   textarea,
   button {
     @apply text-base;
+    scroll-margin-bottom: calc(7rem + env(safe-area-inset-bottom));
+    scroll-margin-top: 5rem;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
 @layer components {
+  .skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 80;
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--color-accent);
+    color: #0f172a;
+    padding: 0.5rem 0.75rem;
+    font-weight: 600;
+  }
+
+  .skip-link:focus {
+    top: max(0.75rem, env(safe-area-inset-top));
+  }
+
   .chart-safe-legend {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  margin-bottom: 0.5rem;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    margin-bottom: 0.5rem;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .chart-safe-legend .recharts-legend-wrapper {
-  bottom: -0.25rem !important;
+    bottom: -0.25rem !important;
+  }
+
+  .chart-safe-legend .recharts-responsive-container {
+    min-width: 0;
+  }
+
+  .app-shell {
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom) + var(--keyboard-inset, 0px));
   }
 }

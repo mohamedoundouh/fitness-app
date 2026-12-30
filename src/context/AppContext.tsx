@@ -1,49 +1,17 @@
 ﻿import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react'
 import { loadAppData, saveAppData, newId } from '../lib/storage'
-import type {
-  AppData,
-  Exercise,
-  HealthLog,
-  HealthProfile,
-  SessionExercise,
-  WorkoutSet,
-} from '../lib/types'
+import type { FlashTone } from '../components/FlashMessage'
+import type { AppData, HealthLog, SessionExercise } from '../lib/types'
+import { lastWorkingSets } from '../lib/stats'
+import { AppContext, type AppContextValue, type FlashState } from './app-context'
 
-interface AppContextValue {
-  data: AppData | null
-  ready: boolean
-  flash: string | null
-  showFlash: (message: string) => void
-  clearFlash: () => void
-  updateProfile: (patch: Partial<HealthProfile>) => void
-  addMuscleGroup: (name: string) => void
-  upsertExercise: (exercise: Omit<Exercise, 'id'> & { id?: string }) => void
-  deleteExercise: (id: string) => void
-  addSession: (date: string) => string
-  deleteSession: (id: string) => void
-  addExerciseToSession: (sessionId: string, exerciseId: string) => void
-  removeSessionExercise: (sessionId: string, sessionExerciseId: string) => void
-  addSet: (sessionId: string, sessionExerciseId: string, reps: number, kg: number) => void
-  updateSet: (
-    sessionId: string,
-    sessionExerciseId: string,
-    setId: string,
-    patch: Partial<Pick<WorkoutSet, 'reps' | 'kg'>>,
-  ) => void
-  deleteSet: (sessionId: string, sessionExerciseId: string, setId: string) => void
-  upsertHealthLog: (log: Omit<HealthLog, 'id'> & { id?: string }) => void
-  deleteHealthLog: (id: string) => void
-}
-
-const AppContext = createContext<AppContextValue | null>(null)
+export type { AppContextValue, FlashState }
 
 function patchData(data: AppData, fn: (draft: AppData) => void): AppData {
   const next = structuredClone(data)
@@ -54,31 +22,50 @@ function patchData(data: AppData, fn: (draft: AppData) => void): AppData {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData | null>(null)
   const [ready, setReady] = useState(false)
-  const [flash, setFlash] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [flash, setFlash] = useState<FlashState | null>(null)
+  const [loadNonce, setLoadNonce] = useState(0)
 
-  const showFlash = useCallback((message: string) => setFlash(message), [])
+  const showFlash = useCallback((message: string, tone: FlashTone = 'ok') => {
+    setFlash({ message, tone })
+  }, [])
   const clearFlash = useCallback(() => setFlash(null), [])
-
-  useEffect(() => {
-    let cancelled = false
-    loadAppData().then((loaded) => {
-      if (!cancelled) {
-        setData(loaded)
-        setReady(true)
-      }
-    })
-    return () => {
-      cancelled = true
-    }
+  const retryLoad = useCallback(() => {
+    setReady(false)
+    setLoadError(null)
+    setLoadNonce((n) => n + 1)
   }, [])
 
   useEffect(() => {
-    if (!data || !ready) return
+    let cancelled = false
+    loadAppData()
+      .then((loaded) => {
+        if (!cancelled) {
+          setData(loaded)
+          setLoadError(null)
+          setReady(true)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadError('No se han podido leer los datos locales. Comprueba el almacenamiento del navegador.')
+          setReady(true)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [loadNonce])
+
+  useEffect(() => {
+    if (!data || !ready || loadError) return
     const t = window.setTimeout(() => {
-      void saveAppData(data)
+      void saveAppData(data).catch(() => {
+        showFlash('No se han podido guardar los cambios en este dispositivo', 'error')
+      })
     }, 300)
     return () => window.clearTimeout(t)
-  }, [data, ready])
+  }, [data, ready, loadError, showFlash])
 
   const mutate = useCallback((fn: (draft: AppData) => void) => {
     setData((prev) => (prev ? patchData(prev, fn) : prev))
@@ -88,6 +75,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       data,
       ready,
+      loadError,
+      retryLoad,
       flash,
       showFlash,
       clearFlash,
@@ -106,15 +95,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       upsertExercise: (exercise) =>
         mutate((d) => {
+          const name = exercise.name.trim()
           if (exercise.id) {
             const idx = d.exercises.findIndex((e) => e.id === exercise.id)
             if (idx >= 0) {
-              d.exercises[idx] = { id: exercise.id, name: exercise.name, muscleGroup: exercise.muscleGroup }
+              d.exercises[idx] = { id: exercise.id, name, muscleGroup: exercise.muscleGroup }
             }
           } else {
             d.exercises.push({
               id: newId(),
-              name: exercise.name.trim(),
+              name,
               muscleGroup: exercise.muscleGroup,
             })
           }
@@ -142,10 +132,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         mutate((d) => {
           const session = d.sessions.find((s) => s.id === sessionId)
           if (!session) return
+          const previous = lastWorkingSets(d.sessions, exerciseId, sessionId)
+          const sets =
+            previous.length > 0
+              ? previous.map((s) => ({ id: newId(), reps: s.reps, kg: s.kg }))
+              : [{ id: newId(), reps: 10, kg: 0 }]
           session.exercises.push({
             id: newId(),
             exerciseId,
-            sets: [{ id: newId(), reps: 10, kg: 0 }],
+            sets,
           })
         }),
       removeSessionExercise: (sessionId, sessionExerciseId) =>
@@ -165,8 +160,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const se = findSessionExercise(d, sessionId, sessionExerciseId)
           const set = se?.sets.find((s) => s.id === setId)
           if (!set) return
-          if (patch.reps != null) set.reps = patch.reps
-          if (patch.kg != null) set.kg = patch.kg
+          if (patch.reps != null) set.reps = Math.max(0, patch.reps)
+          if (patch.kg != null) set.kg = Math.max(0, patch.kg)
         }),
       deleteSet: (sessionId, sessionExerciseId, setId) =>
         mutate((d) => {
@@ -179,8 +174,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (log.id) {
             const idx = d.healthLogs.findIndex((l) => l.id === log.id)
             if (idx >= 0) {
-              d.healthLogs[idx] = { ...d.healthLogs[idx], ...log, id: log.id }
-              return
+              const clash = d.healthLogs.find((l) => l.date === log.date && l.id !== log.id)
+              if (clash) {
+                d.healthLogs = d.healthLogs.filter((l) => l.id !== clash.id)
+              }
+              const nextIdx = d.healthLogs.findIndex((l) => l.id === log.id)
+              if (nextIdx >= 0) {
+                d.healthLogs[nextIdx] = { ...d.healthLogs[nextIdx], ...log, id: log.id }
+                return
+              }
             }
           }
           const existingIdx = d.healthLogs.findIndex((l) => l.date === log.date)
@@ -205,7 +207,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           d.healthLogs = d.healthLogs.filter((l) => l.id !== id)
         }),
     }),
-    [data, ready, flash, showFlash, clearFlash, mutate],
+    [data, ready, loadError, retryLoad, flash, showFlash, clearFlash, mutate],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
@@ -218,10 +220,4 @@ function findSessionExercise(
 ): SessionExercise | undefined {
   const session = data.sessions.find((s) => s.id === sessionId)
   return session?.exercises.find((e) => e.id === sessionExerciseId)
-}
-
-export function useApp(): AppContextValue {
-  const ctx = useContext(AppContext)
-  if (!ctx) throw new Error('useApp debe usarse dentro de AppProvider')
-  return ctx
 }

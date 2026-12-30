@@ -1,12 +1,16 @@
 ﻿import { useMemo, useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
-import { useApp } from '../../context/AppContext'
+import { ChevronDown, ChevronUp, Pencil, Trash2 } from 'lucide-react'
+import { useApp } from '../../context/useApp'
 import { formatDisplayDate, todayIso } from '../../lib/stats'
+import { formatBmi } from '../../lib/numbers'
 import type { HealthLog } from '../../lib/types'
-import { Button, Card, EmptyState, IconButton, Input, Label, SectionTitle } from '../ui'
+import { Button, EmptyState, IconButton, Input, NumericInput } from '../ui'
+import { CompactMetric, HeroMetric, OptionalChip, QuestionCard } from '../data-entry'
 import { ConfirmDialog } from '../ConfirmDialog'
 
-const emptyForm = (): Omit<HealthLog, 'id'> => ({
+type LogDraft = Omit<HealthLog, 'id'>
+
+const emptyForm = (): LogDraft => ({
   date: todayIso(),
   weightKg: undefined,
   bodyFat: undefined,
@@ -16,11 +20,30 @@ const emptyForm = (): Omit<HealthLog, 'id'> => ({
   fat: undefined,
 })
 
+function fromLog(log: HealthLog): LogDraft {
+  return {
+    date: log.date,
+    weightKg: log.weightKg,
+    bodyFat: log.bodyFat,
+    calories: log.calories,
+    protein: log.protein,
+    carbs: log.carbs,
+    fat: log.fat,
+  }
+}
+
 export function SaludTab() {
   const { data, updateProfile, upsertHealthLog, deleteHealthLog, showFlash } = useApp()
-  const [form, setForm] = useState(emptyForm)
+  const [form, setForm] = useState<LogDraft | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [showFat, setShowFat] = useState(false)
+  const [showCals, setShowCals] = useState(false)
+  const [showMacros, setShowMacros] = useState(false)
+  const [showDate, setShowDate] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
+  const [heightDraft, setHeightDraft] = useState<number | undefined>(undefined)
 
   const logs = useMemo(
     () => [...(data?.healthLogs ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
@@ -29,133 +52,332 @@ export function SaludTab() {
 
   if (!data) return null
 
-  const resetForm = () => {
-    setForm(emptyForm())
-    setEditingId(null)
+  const todayLog = data.healthLogs.find((l) => l.date === todayIso())
+  const draft = form ?? (todayLog ? fromLog(todayLog) : emptyForm())
+  const fatOn = showFat || draft.bodyFat != null
+  const calsOn = showCals || draft.calories != null
+  const macrosOn = showMacros || draft.protein != null || draft.carbs != null || draft.fat != null
+  const heightValue = heightDraft ?? data.profile.heightCm
+  const latestWeight = draft.weightKg ?? logs.find((l) => l.weightKg != null)?.weightKg
+  const bmi = formatBmi(latestWeight, data.profile.heightCm)
+
+  const applyLog = (log: HealthLog) => {
+    setEditingId(log.id)
+    setForm(fromLog(log))
+    setShowFat(log.bodyFat != null)
+    setShowCals(log.calories != null)
+    setShowMacros(log.protein != null || log.carbs != null || log.fat != null)
+    setShowDate(log.date !== todayIso())
+    setFormError(null)
   }
 
-  const loadLog = (log: HealthLog) => {
-    setEditingId(log.id)
-    setForm({
-      date: log.date,
-      weightKg: log.weightKg,
-      bodyFat: log.bodyFat,
-      calories: log.calories,
-      protein: log.protein,
-      carbs: log.carbs,
-      fat: log.fat,
-    })
+  const resetForm = () => {
+    setForm(null)
+    setEditingId(null)
+    setFormError(null)
+    setShowFat(false)
+    setShowCals(false)
+    setShowMacros(false)
+    setShowDate(false)
+  }
+
+  const onDateChange = (date: string) => {
+    const existing = data.healthLogs.find((l) => l.date === date)
+    if (existing) {
+      applyLog(existing)
+      return
+    }
+    setEditingId(null)
+    setForm((f) => ({ ...(f ?? emptyForm()), date }))
+  }
+
+  const validate = (current: LogDraft): string | null => {
+    if (!current.date) return 'Elige una fecha para el registro.'
+    const hasAny =
+      current.weightKg != null ||
+      current.bodyFat != null ||
+      current.calories != null ||
+      current.protein != null ||
+      current.carbs != null ||
+      current.fat != null
+    if (!hasAny) return 'Anota al menos el peso, o añade un dato extra.'
+    if (current.weightKg != null && (current.weightKg < 20 || current.weightKg > 400)) {
+      return 'El peso debe estar entre 20 y 400 kg.'
+    }
+    if (current.bodyFat != null && (current.bodyFat < 1 || current.bodyFat > 80)) {
+      return 'La grasa corporal debe estar entre 1 y 80 %.'
+    }
+    if (current.calories != null && (current.calories < 0 || current.calories > 20000)) {
+      return 'Las calorías deben estar entre 0 y 20 000.'
+    }
+    for (const [label, value, max] of [
+      ['Proteína', current.protein, 1000],
+      ['Carbos', current.carbs, 2000],
+      ['Grasas', current.fat, 1000],
+    ] as const) {
+      if (value != null && (value < 0 || value > max)) return `${label} fuera de rango.`
+    }
+    return null
   }
 
   const save = () => {
-    const hasAny =
-      form.weightKg != null ||
-      form.bodyFat != null ||
-      form.calories != null ||
-      form.protein != null ||
-      form.carbs != null ||
-      form.fat != null
-    if (!hasAny) {
-      showFlash('Añade al menos un valor antes de guardar')
+    const current = draft
+    const error = validate(current)
+    if (error) {
+      setFormError(error)
+      showFlash(error, 'error')
       return
     }
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     upsertHealthLog({
-      id: editingId ?? undefined,
-      date: form.date,
-      weightKg: numOrUndef(form.weightKg),
-      bodyFat: numOrUndef(form.bodyFat),
-      calories: numOrUndef(form.calories),
-      protein: numOrUndef(form.protein),
-      carbs: numOrUndef(form.carbs),
-      fat: numOrUndef(form.fat),
+      id: editingId ?? todayLog?.id,
+      date: current.date,
+      weightKg: current.weightKg,
+      bodyFat: fatOn ? current.bodyFat : undefined,
+      calories: calsOn ? current.calories : undefined,
+      protein: macrosOn ? current.protein : undefined,
+      carbs: macrosOn ? current.carbs : undefined,
+      fat: macrosOn ? current.fat : undefined,
     })
-    showFlash(editingId ? 'Registro actualizado' : 'Registro guardado')
+    showFlash(editingId || todayLog ? 'Registro actualizado' : 'Peso guardado')
     resetForm()
   }
 
+  const commitHeight = (value: number | undefined) => {
+    setHeightDraft(value)
+    if (value == null) return
+    if (value < 100 || value > 250) {
+      showFlash('La altura debe estar entre 100 y 250 cm.', 'error')
+      return
+    }
+    updateProfile({ heightCm: Math.round(value) })
+  }
+
+  const question =
+    editingId && draft.date !== todayIso() ? '¿Qué anotamos ese día?' : '¿Cuánto pesas hoy?'
+
   return (
     <div className="space-y-4 pb-4">
-      <Card className="space-y-3">
-        <SectionTitle>Perfil</SectionTitle>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="height">Altura (cm)</Label>
-            <Input
-              id="height"
-              type="number"
-              min={100}
-              max={250}
-              inputMode="numeric"
-              value={data.profile.heightCm || ''}
-              onChange={(e) => updateProfile({ heightCm: Number(e.target.value) || 0 })}
-            />
-          </div>
-          <div>
-            <Label htmlFor="baseline-bf">Grasa corporal base (%)</Label>
-            <Input
-              id="baseline-bf"
-              type="number"
-              step={0.1}
-              inputMode="decimal"
-              placeholder="Opcional"
-              value={data.profile.baselineBodyFat ?? ''}
-              onChange={(e) =>
-                updateProfile({
-                  baselineBodyFat: e.target.value === '' ? undefined : Number(e.target.value),
-                })
-              }
-            />
-          </div>
-        </div>
-      </Card>
+      <QuestionCard
+        question={question}
+        hint="Lo único necesario es el peso. Grasa, calorías y macros se añaden solo si los quieres hoy."
+      >
+        <HeroMetric
+          id="weight"
+          label="Peso"
+          unit="kg"
+          mode="decimal"
+          min={20}
+          max={400}
+          value={draft.weightKg}
+          onValueChange={(v) => setForm({ ...draft, weightKg: v })}
+          placeholder="—"
+        />
 
-      <Card className="space-y-3">
-        <SectionTitle>{editingId ? 'Editar registro' : 'Registro diario'}</SectionTitle>
-        <p className="text-sm text-slate-400">Solo rellena lo que quieras hoy; el resto es opcional.</p>
         <div>
-          <Label htmlFor="log-date">Fecha</Label>
-          <Input
-            id="log-date"
-            type="date"
-            value={form.date}
-            onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-          />
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Añadir a este registro</p>
+          <div className="flex flex-wrap gap-2">
+            <OptionalChip
+              label="Grasa %"
+              active={fatOn}
+              onClick={() => {
+                const next = !fatOn
+                setShowFat(next)
+                setForm({ ...draft, bodyFat: next ? draft.bodyFat : undefined })
+              }}
+            />
+            <OptionalChip
+              label="Calorías"
+              active={calsOn}
+              onClick={() => {
+                const next = !calsOn
+                setShowCals(next)
+                setForm({ ...draft, calories: next ? draft.calories : undefined })
+              }}
+            />
+            <OptionalChip
+              label="Macros"
+              active={macrosOn}
+              onClick={() => {
+                const next = !macrosOn
+                setShowMacros(next)
+                setForm(
+                  next
+                    ? { ...draft }
+                    : { ...draft, protein: undefined, carbs: undefined, fat: undefined },
+                )
+              }}
+            />
+            <OptionalChip label="Otra fecha" active={showDate} onClick={() => setShowDate((v) => !v)} />
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Peso (kg)" id="weight" inputMode="decimal" step={0.1} value={form.weightKg} onChange={(v) => setForm((f) => ({ ...f, weightKg: v }))} />
-          <Field label="Grasa (%)" id="bf" inputMode="decimal" step={0.1} value={form.bodyFat} onChange={(v) => setForm((f) => ({ ...f, bodyFat: v }))} />
-          <Field label="Calorías" id="kcal" inputMode="numeric" value={form.calories} onChange={(v) => setForm((f) => ({ ...f, calories: v }))} />
-          <Field label="Proteína (g)" id="prot" inputMode="numeric" value={form.protein} onChange={(v) => setForm((f) => ({ ...f, protein: v }))} />
-          <Field label="Carbos (g)" id="carb" inputMode="numeric" value={form.carbs} onChange={(v) => setForm((f) => ({ ...f, carbs: v }))} />
-          <Field label="Grasas (g)" id="fat" inputMode="numeric" value={form.fat} onChange={(v) => setForm((f) => ({ ...f, fat: v }))} />
-        </div>
-        <FormActions editing={!!editingId} onSave={save} onCancel={resetForm} />
-      </Card>
 
-      <SectionTitle>Historial</SectionTitle>
+        {fatOn ? (
+          <CompactMetric
+            id="bf"
+            label="Grasa corporal"
+            unit="%"
+            mode="decimal"
+            min={1}
+            max={80}
+            value={draft.bodyFat}
+            onValueChange={(v) => setForm({ ...draft, bodyFat: v })}
+          />
+        ) : null}
+
+        {calsOn ? (
+          <CompactMetric
+            id="kcal"
+            label="Calorías del día"
+            unit="kcal"
+            mode="numeric"
+            min={0}
+            max={20000}
+            value={draft.calories}
+            onValueChange={(v) => setForm({ ...draft, calories: v })}
+          />
+        ) : null}
+
+        {macrosOn ? (
+          <div className="grid grid-cols-3 gap-2">
+            <CompactMetric
+              id="prot"
+              label="Proteína"
+              unit="g"
+              mode="numeric"
+              value={draft.protein}
+              onValueChange={(v) => setForm({ ...draft, protein: v })}
+            />
+            <CompactMetric
+              id="carb"
+              label="Carbos"
+              unit="g"
+              mode="numeric"
+              value={draft.carbs}
+              onValueChange={(v) => setForm({ ...draft, carbs: v })}
+            />
+            <CompactMetric
+              id="fat"
+              label="Grasas"
+              unit="g"
+              mode="numeric"
+              value={draft.fat}
+              onValueChange={(v) => setForm({ ...draft, fat: v })}
+            />
+          </div>
+        ) : null}
+
+        {showDate ? (
+          <div>
+            <label htmlFor="log-date" className="mb-1 block text-sm font-medium text-slate-400">
+              Fecha
+            </label>
+            <Input id="log-date" type="date" value={draft.date} onChange={(e) => onDateChange(e.target.value)} />
+          </div>
+        ) : null}
+
+        {formError ? (
+          <p className="text-sm text-red-400" role="alert">
+            {formError}
+          </p>
+        ) : null}
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button className="flex-1" onClick={save}>
+            {editingId || todayLog ? 'Actualizar' : 'Guardar peso'}
+          </Button>
+          {editingId ? (
+            <Button variant="secondary" onClick={resetForm}>
+              Cancelar
+            </Button>
+          ) : null}
+        </div>
+      </QuestionCard>
+
+      <div className="rounded-radius-lg border border-slate-800 bg-surface-elevated/60 px-4 py-3">
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
+          onClick={() => setShowProfile((v) => !v)}
+          aria-expanded={showProfile}
+        >
+          <span className="text-sm text-slate-300">
+            Altura {data.profile.heightCm} cm
+            {bmi ? ` · IMC ${bmi}` : ''}
+            {latestWeight != null ? ` · ${latestWeight} kg` : ''}
+          </span>
+          {showProfile ? <ChevronUp className="h-5 w-5 text-slate-500" /> : <ChevronDown className="h-5 w-5 text-slate-500" />}
+        </button>
+        {showProfile ? (
+          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-800 pt-3">
+            <div>
+              <label htmlFor="height" className="mb-1 block text-sm font-medium text-slate-400">
+                Altura · cm
+              </label>
+              <NumericInput
+                id="height"
+                mode="numeric"
+                min={100}
+                max={250}
+                decimals={0}
+                value={heightValue}
+                onValueChange={commitHeight}
+              />
+            </div>
+            <div>
+              <label htmlFor="baseline-bf" className="mb-1 block text-sm font-medium text-slate-400">
+                Grasa base · %
+              </label>
+              <NumericInput
+                id="baseline-bf"
+                mode="decimal"
+                min={1}
+                max={80}
+                placeholder="Opcional"
+                value={data.profile.baselineBodyFat}
+                onValueChange={(v) => {
+                  if (v != null && (v < 1 || v > 80)) {
+                    showFlash('La grasa base debe estar entre 1 y 80 %.', 'error')
+                    return
+                  }
+                  updateProfile({ baselineBodyFat: v })
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <h2 className="text-lg font-semibold tracking-tight text-slate-100">Historial</h2>
       {logs.length === 0 ? (
         <EmptyState
-          title="Sin registros de salud"
-          description="Anota tu peso, macros o calorías para ver tendencias en Estadísticas."
+          title="Aún no hay peso anotado"
+          description="Guarda el de hoy. El resto de datos de salud es opcional y solo se pide si lo activas."
         />
       ) : (
         <ul className="space-y-2">
           {logs.map((log) => (
             <li key={log.id}>
-              <Card className="flex items-start justify-between gap-2 p-3">
-                <div>
+              <div className="flex items-start justify-between gap-2 rounded-radius-lg border border-slate-700/60 bg-surface-elevated px-4 py-3">
+                <div className="min-w-0">
                   <p className="font-medium capitalize text-slate-100">{formatDisplayDate(log.date)}</p>
                   <p className="mt-1 text-sm text-slate-400">{summaryLine(log)}</p>
                 </div>
-                <div className="flex shrink-0 gap-0">
-                  <IconButton label="Editar registro" onClick={() => loadLog(log)}>
+                <div className="flex shrink-0">
+                  <IconButton
+                    label="Editar registro"
+                    onClick={() => {
+                      applyLog(log)
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                  >
                     <Pencil className="h-4 w-4" />
                   </IconButton>
                   <IconButton label="Eliminar registro" variant="danger" onClick={() => setDeleteTarget(log.id)}>
                     <Trash2 className="h-4 w-4" />
                   </IconButton>
                 </div>
-              </Card>
+              </div>
             </li>
           ))}
         </ul>
@@ -180,70 +402,13 @@ export function SaludTab() {
   )
 }
 
-function Field({
-  label,
-  id,
-  value,
-  onChange,
-  inputMode,
-  step,
-}: {
-  label: string
-  id: string
-  value?: number
-  onChange: (v: number | undefined) => void
-  inputMode?: 'numeric' | 'decimal'
-  step?: number
-}) {
-  return (
-    <div>
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        type="number"
-        step={step ?? (label.includes('%') ? 0.1 : 1)}
-        inputMode={inputMode ?? 'numeric'}
-        placeholder="—"
-        value={value ?? ''}
-        onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
-      />
-    </div>
-  )
-}
-
-function FormActions({
-  editing,
-  onSave,
-  onCancel,
-}: {
-  editing: boolean
-  onSave: () => void
-  onCancel: () => void
-}) {
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row">
-      <Button className="flex-1" onClick={onSave}>
-        {editing ? 'Actualizar' : 'Guardar'}
-      </Button>
-      {editing ? (
-        <Button variant="secondary" className="sm:w-auto" onClick={onCancel}>
-          Cancelar
-        </Button>
-      ) : null}
-    </div>
-  )
-}
-
-function numOrUndef(n?: number): number | undefined {
-  if (n == null || Number.isNaN(n)) return undefined
-  return n
-}
-
 function summaryLine(log: HealthLog): string {
   const parts: string[] = []
   if (log.weightKg != null) parts.push(`${log.weightKg} kg`)
   if (log.bodyFat != null) parts.push(`${log.bodyFat}% grasa`)
   if (log.calories != null) parts.push(`${log.calories} kcal`)
   if (log.protein != null) parts.push(`P ${log.protein}g`)
+  if (log.carbs != null) parts.push(`C ${log.carbs}g`)
+  if (log.fat != null) parts.push(`G ${log.fat}g`)
   return parts.length ? parts.join(' · ') : 'Sin datos numéricos'
 }
