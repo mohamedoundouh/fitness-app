@@ -1,5 +1,17 @@
 ﻿import { DEFAULT_MUSCLE_GROUPS, createDefaultData } from './defaults'
-import type { AppData, Exercise, GymSession, HealthLog, SessionExercise, WorkoutSet } from './types'
+import { hasCheckInValues } from './checkin'
+import type {
+  ActivityLevel,
+  AppData,
+  BodyMeasures,
+  DailyCheckIn,
+  Exercise,
+  GymSession,
+  HealthLog,
+  Scale5,
+  SessionExercise,
+  WorkoutSet,
+} from './types'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -38,6 +50,7 @@ function mergeSessions(sessions: GymSession[]): GymSession[] {
     const seen = new Set(richer.exercises.map((e) => e.id))
     byDate.set(session.date, {
       ...richer,
+      rpe: richer.rpe ?? other.rpe,
       exercises: [...richer.exercises, ...other.exercises.filter((e) => !seen.has(e.id))],
     })
   }
@@ -53,6 +66,7 @@ function safeSessions(sessions: unknown): GymSession[] {
       id: String(s.id || crypto.randomUUID()),
       date: s.date,
       exercises: safeSessionExercises(s.exercises),
+      rpe: bounded(numOpt((s as GymSession).rpe), 1, 10),
     }))
   return mergeSessions(cleaned)
 }
@@ -127,6 +141,92 @@ function safeExercises(list: unknown, fallback: Exercise[]): Exercise[] {
   return exercises
 }
 
+const ACTIVITY_LEVELS = new Set<ActivityLevel>(['sedentary', 'light', 'active', 'very_active'])
+
+function scale5(v: unknown): Scale5 | undefined {
+  const n = bounded(numOpt(v), 1, 5)
+  if (n == null) return undefined
+  return Math.round(n) as Scale5
+}
+
+function safeActivity(v: unknown): ActivityLevel | undefined {
+  if (typeof v !== 'string') return undefined
+  return ACTIVITY_LEVELS.has(v as ActivityLevel) ? (v as ActivityLevel) : undefined
+}
+
+function safeMeasures(raw: unknown): BodyMeasures | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const m = raw as BodyMeasures
+  const next: BodyMeasures = {
+    waistCm: bounded(numOpt(m.waistCm), 20, 200),
+    chestCm: bounded(numOpt(m.chestCm), 20, 200),
+    hipsCm: bounded(numOpt(m.hipsCm), 20, 200),
+    neckCm: bounded(numOpt(m.neckCm), 10, 80),
+    thighCm: bounded(numOpt(m.thighCm), 20, 120),
+  }
+  return Object.values(next).some((v) => v != null) ? next : undefined
+}
+
+function safeSoreGroups(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const groups = [...new Set(raw.map((g) => String(g).trim().toLowerCase()).filter(Boolean))]
+  return groups.length ? groups.slice(0, 20) : undefined
+}
+
+function mergeCheckIns(logs: DailyCheckIn[]): DailyCheckIn[] {
+  const byDate = new Map<string, DailyCheckIn>()
+  for (const log of logs) {
+    const prev = byDate.get(log.date)
+    if (!prev) {
+      byDate.set(log.date, log)
+      continue
+    }
+    byDate.set(log.date, {
+      id: prev.id,
+      date: log.date,
+      mood: log.mood ?? prev.mood,
+      sleepHours: log.sleepHours ?? prev.sleepHours,
+      sleepQuality: log.sleepQuality ?? prev.sleepQuality,
+      steps: log.steps ?? prev.steps,
+      activityLevel: log.activityLevel ?? prev.activityLevel,
+      waterMl: log.waterMl ?? prev.waterMl,
+      energy: log.energy ?? prev.energy,
+      stress: log.stress ?? prev.stress,
+      measures: { ...prev.measures, ...log.measures },
+      soreGroups: [...new Set([...(prev.soreGroups ?? []), ...(log.soreGroups ?? [])])],
+      restDay: log.restDay ?? prev.restDay,
+    })
+  }
+  return [...byDate.values()].filter(hasCheckInValues).sort((a, b) => b.date.localeCompare(a.date))
+}
+
+function safeCheckIns(logs: unknown): DailyCheckIn[] {
+  if (!Array.isArray(logs)) return []
+  const cleaned = logs
+    .filter((l): l is DailyCheckIn => !!l && typeof l === 'object' && 'id' in l && typeof l.date === 'string')
+    .filter((l) => ISO_DATE.test(l.date))
+    .map((l) => {
+      const restDay = l.restDay === true ? true : l.restDay === false ? false : undefined
+      const entry: DailyCheckIn = {
+        id: String(l.id || crypto.randomUUID()),
+        date: l.date,
+        mood: scale5(l.mood),
+        sleepHours: bounded(numOpt(l.sleepHours), 0, 24),
+        sleepQuality: scale5(l.sleepQuality),
+        steps: bounded(numOpt(l.steps), 0, 200000),
+        activityLevel: safeActivity(l.activityLevel),
+        waterMl: bounded(numOpt(l.waterMl), 0, 20000),
+        energy: scale5(l.energy),
+        stress: scale5(l.stress),
+        measures: safeMeasures(l.measures),
+        soreGroups: safeSoreGroups(l.soreGroups),
+        restDay,
+      }
+      return entry
+    })
+  return mergeCheckIns(cleaned)
+}
+
 function mergeMuscleGroups(stored: unknown): string[] {
   const extras = Array.isArray(stored)
     ? stored.map((g) => String(g).trim().toLowerCase()).filter(Boolean)
@@ -157,5 +257,6 @@ export function normalizeAppData(stored: Partial<AppData> | undefined): AppData 
       baselineBodyFat: bounded(numOpt(stored.profile?.baselineBodyFat), 0, 80),
     },
     healthLogs: safeHealthLogs(stored.healthLogs),
+    checkIns: safeCheckIns((stored as Partial<AppData>).checkIns),
   }
 }

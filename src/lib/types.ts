@@ -20,6 +20,36 @@ export interface GymSession {
   id: string
   date: string
   exercises: SessionExercise[]
+  /** Esfuerzo percibido de la sesión (RPE 1–10). Opcional, 1 tap. */
+  rpe?: number
+}
+
+export type Scale5 = 1 | 2 | 3 | 4 | 5
+
+export type ActivityLevel = 'sedentary' | 'light' | 'active' | 'very_active'
+
+export interface BodyMeasures {
+  waistCm?: number
+  chestCm?: number
+  hipsCm?: number
+  neckCm?: number
+  thighCm?: number
+}
+
+export interface DailyCheckIn {
+  id: string
+  date: string
+  mood?: Scale5
+  sleepHours?: number
+  sleepQuality?: Scale5
+  steps?: number
+  activityLevel?: ActivityLevel
+  waterMl?: number
+  energy?: Scale5
+  stress?: Scale5
+  measures?: BodyMeasures
+  soreGroups?: string[]
+  restDay?: boolean
 }
 
 export interface HealthProfile {
@@ -44,4 +74,5 @@ export interface AppData {
   sessions: GymSession[]
   profile: HealthProfile
   healthLogs: HealthLog[]
+  checkIns: DailyCheckIn[]
 }

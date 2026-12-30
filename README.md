@@ -46,9 +46,9 @@ La app funciona sin conexión para la interfaz una vez cargada; los datos siguen
 
 ## Funciones
 
-- **Gimnasio:** días de entreno, catálogo de ejercicios por grupo muscular, series con repeticiones y kg.
-- **Salud:** perfil (altura, grasa base), registro diario de peso, macros y calorías.
-- **Estadísticas:** gráficos de peso, frecuencia semanal, volumen y macros.
+- **Gimnasio:** días de entreno, catálogo de ejercicios por grupo muscular, series (reps y kg), RPE de la sesión (1 toque) y consejos contextuales (volumen, huecos de la semana, redundancia de ejercicios).
+- **Salud:** check-in diario opcional (ánimo, sueño, agua, actividad, energía, estrés, medidas, molestias) más peso, macros y calorías. Todo extra va detrás de chips.
+- **Estadísticas:** KPIs y gráficos solo si hay datos: peso, series por músculo, frecuencia, volumen, sueño, proteína, progresión.
 
 ## Stack
 

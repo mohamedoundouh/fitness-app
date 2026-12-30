@@ -129,8 +129,11 @@ export function CompactMetric({
 }
 
 export function KpiStrip({ items }: { items: { label: string; value: string; hint?: string }[] }) {
+  if (items.length === 0) return null
+  const cols =
+    items.length >= 4 ? 'grid-cols-2' : items.length === 1 ? 'grid-cols-1' : items.length === 2 ? 'grid-cols-2' : 'grid-cols-3'
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className={cn('grid gap-2', cols)}>
       {items.map((item) => (
         <div key={item.label} className="rounded-radius-md bg-surface-elevated px-2 py-3 text-center">
           <p className="text-lg font-bold tabular-nums text-white">{item.value}</p>
@@ -138,6 +141,91 @@ export function KpiStrip({ items }: { items: { label: string; value: string; hin
           {item.hint ? <p className="text-[11px] text-slate-400">{item.hint}</p> : null}
         </div>
       ))}
+    </div>
+  )
+}
+
+export function ScaleChips({
+  value,
+  onChange,
+  options,
+  'aria-label': ariaLabel,
+}: {
+  value?: number
+  onChange: (v: number | undefined) => void
+  options: { value: number; label: string; hint?: string }[]
+  'aria-label'?: string
+}) {
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label={ariaLabel}>
+      {options.map((opt) => {
+        const active = value === opt.value
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            aria-pressed={active}
+            title={opt.hint}
+            onClick={() => onChange(active ? undefined : opt.value)}
+            className={cn(
+              'inline-flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-radius-md px-2 text-sm font-medium transition',
+              active ? 'bg-accent text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700',
+            )}
+          >
+            <span className="flex flex-col items-center leading-tight">
+              <span>{opt.label}</span>
+              {opt.hint && opt.label !== opt.hint ? (
+                <span className={cn('text-[10px] font-normal', active ? 'text-slate-800' : 'text-slate-500')}>
+                  {opt.hint}
+                </span>
+              ) : null}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Stepper({
+  value,
+  onChange,
+  min = 0,
+  max = 20,
+  step = 1,
+  suffix,
+  ariaLabel,
+}: {
+  value: number
+  onChange: (n: number) => void
+  min?: number
+  max?: number
+  step?: number
+  suffix?: string
+  ariaLabel: string
+}) {
+  return (
+    <div className="flex items-center gap-2" role="group" aria-label={ariaLabel}>
+      <button
+        type="button"
+        className="flex h-11 w-11 items-center justify-center rounded-radius-md bg-slate-800 text-xl text-slate-100 hover:bg-slate-700"
+        aria-label="Menos"
+        onClick={() => onChange(Math.max(min, value - step))}
+      >
+        −
+      </button>
+      <p className="min-w-16 flex-1 text-center text-2xl font-bold tabular-nums text-white">
+        {value}
+        {suffix ? <span className="ml-1 text-sm font-medium text-slate-400">{suffix}</span> : null}
+      </p>
+      <button
+        type="button"
+        className="flex h-11 w-11 items-center justify-center rounded-radius-md bg-slate-800 text-xl text-slate-100 hover:bg-slate-700"
+        aria-label="Más"
+        onClick={() => onChange(Math.min(max, value + step))}
+      >
+        +
+      </button>
     </div>
   )
 }

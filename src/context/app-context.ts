@@ -2,6 +2,7 @@
 import type { FlashTone } from '../components/FlashMessage'
 import type {
   AppData,
+  DailyCheckIn,
   Exercise,
   HealthLog,
   HealthProfile,
@@ -39,6 +40,9 @@ export interface AppContextValue {
   deleteSet: (sessionId: string, sessionExerciseId: string, setId: string) => void
   upsertHealthLog: (log: Omit<HealthLog, 'id'> & { id?: string }) => void
   deleteHealthLog: (id: string) => void
+  patchCheckIn: (date: string, patch: Partial<Omit<DailyCheckIn, 'id' | 'date'>>) => void
+  deleteCheckIn: (id: string) => void
+  updateSessionRpe: (sessionId: string, rpe: number | undefined) => void
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)

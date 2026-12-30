@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, MoreVertical, Plus } from 'lucide-react'
+import { rpeLabel } from '../../lib/checkin'
 import { formatDisplayDate, volumeForSession } from '../../lib/stats'
 import { formatVolume } from '../../lib/numbers'
 import type { GymSession } from '../../lib/types'
@@ -89,6 +90,7 @@ export function SessionToolbar({
         <p className="mt-1 text-sm text-slate-400">
           {exerciseCount} ejercicio{exerciseCount === 1 ? '' : 's'} · {setCount} serie{setCount === 1 ? '' : 's'}
           {volume > 0 ? ` · ${formatVolume(volume)}` : ''}
+          {session.rpe != null ? ` · ${rpeLabel(session.rpe)}` : ''}
         </p>
       </div>
       <Button className="w-full" onClick={onAddExercise}>

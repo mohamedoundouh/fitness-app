@@ -8,7 +8,7 @@
   subWeeks,
 } from 'date-fns'
 import { es } from 'date-fns/locale'
-import type { GymSession, HealthLog, WorkoutSet } from './types'
+import type { DailyCheckIn, GymSession, HealthLog, WorkoutSet } from './types'
 
 export type StatsWeekRange = 4 | 12 | 52
 
@@ -54,9 +54,19 @@ function filterSessionsByWeeks(sessions: GymSession[], maxWeeks: StatsWeekRange)
   return sessions.filter((s) => isWithinInterval(parseISO(s.date), { start, end }))
 }
 
-function filterLogsByWeeks(logs: HealthLog[], maxWeeks: StatsWeekRange): HealthLog[] {
+function filterByDateWeeks<T extends { date: string }>(items: T[], maxWeeks: StatsWeekRange): T[] {
   const { start, end } = weekWindow(maxWeeks)
-  return logs.filter((l) => isWithinInterval(parseISO(l.date), { start, end }))
+  return items.filter((item) => {
+    try {
+      return isWithinInterval(parseISO(item.date), { start, end })
+    } catch {
+      return false
+    }
+  })
+}
+
+function filterLogsByWeeks(logs: HealthLog[], maxWeeks: StatsWeekRange): HealthLog[] {
+  return filterByDateWeeks(logs, maxWeeks)
 }
 
 export function sessionsPerWeek(
@@ -209,4 +219,92 @@ export function axisTickInterval(range: StatsWeekRange): number | 'preserveStart
   if (range === 52) return 7
   if (range === 12) return 1
   return 0
+}
+
+function datedPoint(iso: string, extra: Record<string, number | undefined>) {
+  return {
+    iso,
+    date: format(parseISO(iso), 'd MMM', { locale: es }),
+    ...extra,
+  }
+}
+
+export function sleepSeries(
+  logs: DailyCheckIn[],
+  maxWeeks: StatsWeekRange = 12,
+): { date: string; iso: string; sleep: number }[] {
+  return filterByDateWeeks(logs, maxWeeks)
+    .filter((l): l is DailyCheckIn & { sleepHours: number } => l.sleepHours != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((l) => ({
+      iso: l.date,
+      date: format(parseISO(l.date), 'd MMM', { locale: es }),
+      sleep: l.sleepHours,
+    }))
+}
+
+export function waterSeries(logs: DailyCheckIn[], maxWeeks: StatsWeekRange = 12) {
+  return filterByDateWeeks(logs, maxWeeks)
+    .filter((l) => l.waterMl != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((l) => datedPoint(l.date, { glasses: Math.round((l.waterMl ?? 0) / 250) }))
+}
+
+export function stepsSeries(logs: DailyCheckIn[], maxWeeks: StatsWeekRange = 12) {
+  return filterByDateWeeks(logs, maxWeeks)
+    .filter((l) => l.steps != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((l) => datedPoint(l.date, { steps: l.steps }))
+}
+
+export function waistSeries(logs: DailyCheckIn[], maxWeeks: StatsWeekRange = 12) {
+  return filterByDateWeeks(logs, maxWeeks)
+    .filter((l) => l.measures?.waistCm != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((l) => datedPoint(l.date, { waist: l.measures!.waistCm }))
+}
+
+export function wellnessSeries(logs: DailyCheckIn[], maxWeeks: StatsWeekRange = 12) {
+  return filterByDateWeeks(logs, maxWeeks)
+    .filter((l) => l.mood != null || l.energy != null || l.stress != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((l) => ({
+      iso: l.date,
+      date: format(parseISO(l.date), 'd MMM', { locale: es }),
+      mood: l.mood,
+      energy: l.energy,
+      stress: l.stress,
+    }))
+}
+
+export function proteinPerKgSeries(
+  logs: HealthLog[],
+  weightFallback: number | undefined,
+  maxWeeks: StatsWeekRange = 12,
+): { date: string; iso: string; gKg: number }[] {
+  const scoped = filterLogsByWeeks(logs, maxWeeks)
+  const lastWeightByDate = [...logs]
+    .filter((l) => l.weightKg != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+  return scoped
+    .filter((l) => l.protein != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((l) => {
+      const w =
+        l.weightKg ??
+        [...lastWeightByDate].reverse().find((x) => x.date <= l.date)?.weightKg ??
+        weightFallback
+      if (w == null || w <= 0 || l.protein == null) return null
+      return {
+        iso: l.date,
+        date: format(parseISO(l.date), 'd MMM', { locale: es }),
+        gKg: Math.round((l.protein / w) * 100) / 100,
+      }
+    })
+    .filter((x): x is { date: string; iso: string; gKg: number } => x != null)
+}
+
+export function average(values: number[]): number | undefined {
+  if (values.length === 0) return undefined
+  return values.reduce((a, b) => a + b, 0) / values.length
 }

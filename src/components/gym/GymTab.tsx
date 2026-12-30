@@ -1,8 +1,11 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
 import { CalendarPlus, ChevronRight, Dumbbell, ListOrdered } from 'lucide-react'
 import { useApp } from '../../context/useApp'
+import { gymHomeAdvice, type AdviceItem } from '../../lib/advice'
+import { rpeLabel } from '../../lib/checkin'
 import { formatDisplayDate, todayIso, volumeForSession } from '../../lib/stats'
 import { formatVolume } from '../../lib/numbers'
+import { AdviceList } from '../advice/AdviceCard'
 import { Button, Card, EmptyState, Input, SectionTitle } from '../ui'
 import { ExerciseCatalog } from './ExerciseCatalog'
 import { SessionDetail } from './SessionDetail'
@@ -13,10 +16,19 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [showCatalog, setShowCatalog] = useState(false)
+  const [pendingGroup, setPendingGroup] = useState<string | undefined>(undefined)
 
   const sessions = useMemo(
     () => [...(data?.sessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
     [data?.sessions],
+  )
+
+  const advice = useMemo(
+    () =>
+      data
+        ? gymHomeAdvice(data.sessions, data.exercises, data.checkIns ?? [])
+        : [],
+    [data],
   )
 
   const sessionOpen = Boolean(activeSessionId && data?.sessions.some((s) => s.id === activeSessionId))
@@ -36,7 +48,11 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
           <SessionDetail
             session={session}
             exercises={data.exercises}
-            onBack={() => setActiveSessionId(null)}
+            initialPickGroup={pendingGroup}
+            onBack={() => {
+              setActiveSessionId(null)
+              setPendingGroup(undefined)
+            }}
             onOpenCatalog={() => setShowCatalog(true)}
           />
           {showCatalog && <ExerciseCatalog onClose={() => setShowCatalog(false)} />}
@@ -62,6 +78,12 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
     openOrCreate(today)
   }
 
+  const onAdviceAction = (item: AdviceItem) => {
+    if (item.action?.type !== 'add-exercise') return
+    setPendingGroup(item.action.group)
+    openOrCreate(todayIso())
+  }
+
   return (
     <div className="space-y-4">
       <Card className="space-y-3">
@@ -75,6 +97,7 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
           <CalendarPlus className="h-5 w-5" />
           Otra fecha
         </Button>
+
         {showDatePicker ? (
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
@@ -89,6 +112,8 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
           </div>
         ) : null}
       </Card>
+
+      <AdviceList items={advice} onAction={onAdviceAction} />
 
       <div className="flex items-center justify-between gap-2">
         <SectionTitle>Historial</SectionTitle>
@@ -114,6 +139,7 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
             const count = s.exercises.length
             const sets = s.exercises.reduce((n, e) => n + e.sets.length, 0)
             const volume = volumeForSession(s)
+            const feel = rpeLabel(s.rpe)
             return (
               <li key={s.id}>
                 <button
@@ -128,7 +154,7 @@ export function GymTab({ onSessionOpen }: { onSessionOpen?: (open: boolean) => v
                         ? 'Sin ejercicios'
                         : `${count} ejercicio${count > 1 ? 's' : ''} · ${sets} serie${sets === 1 ? '' : 's'}${
                             volume > 0 ? ` · ${formatVolume(volume)}` : ''
-                          }`}
+                          }${feel ? ` · ${feel}` : ''}`}
                     </p>
                   </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-slate-500" aria-hidden />
